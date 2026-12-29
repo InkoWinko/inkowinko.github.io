@@ -384,8 +384,12 @@ function drawRosters() {
  $('rosterTable').append(table);
 }
 function eventHeader(){
- $('bracketImageLink').href=tournament.bracket;
- $('bracketImage').src=tournament.bracket;
+ $('originalBracket').hidden=!tournament.bracket;
+ $('bracketTitle').textContent=tournament.bracket?'Recorded matches':'Bracket';
+ if(tournament.bracket){
+  $('bracketImageLink').href=tournament.bracket;
+  $('bracketImage').src=tournament.bracket;
+ }
  $('rosterImageLink').hidden=!tournament.rosterImage;
  if(tournament.rosterImage){
   $('rosterImageLink').href=tournament.rosterImage;
@@ -396,13 +400,15 @@ function eventHeader(){
  drawRosters();
  $('eventTitle').textContent=tournament.name;
  const matches=tournament.rounds.flatMap(round=>round.matches);
- $('eventInfo').textContent=tournament.mode+' · '+tournament.date+' · '+tournament.format+' · '+tournament.counts.demos+' of '+tournament.counts.sourceDemos+' archive demos linked';
- const original=element('a','Original bracket image');
- original.href=tournament.bracket;
- original.style.color='var(--accent)';
- const demos=element('a','Demo archive');
- demos.href=tournament.demoArchive;demos.style.color='var(--accent)';
- $('eventInfo').append(document.createTextNode(' · '),original,document.createTextNode(' · '),demos);
+ const coverage=tournament.demoArchive
+  ? tournament.counts.demos+' of '+tournament.counts.sourceDemos+' archive demos linked'
+  : tournament.counts.demos+' recorded games';
+ $('eventInfo').textContent=tournament.mode+' · '+tournament.format+' · '+coverage;
+ for(const [label,href] of [['Original bracket image',tournament.bracket],['Demo archive',tournament.demoArchive]]){
+  if(!href)continue;
+  const link=element('a',label);link.href=href;link.style.color='var(--accent)';
+  $('eventInfo').append(document.createTextNode(' · '),link);
+ }
  document.querySelectorAll('[data-lane="upper"],[data-lane="lower"]').forEach(node=>{
   node.hidden=!tournament.rounds.some(round=>round.section===node.dataset.lane);
  });

@@ -27,7 +27,7 @@ function render(){
  $('summary').textContent=shown.length+' tournaments · '+shown.reduce((sum,event)=>sum+event.counts.demos,0).toLocaleString()+' recorded games';
  $('events').replaceChildren(...shown.map(event=>{
   const card=make('a');card.className='card';card.href='event.html?id='+event.id;
-  card.append(make('strong',event.name),make('span',event.counts.matches+' recorded matchups · '+event.counts.demos+' games'));
+  card.append(make('strong',event.name),make('span',event.counts.matches+' matchups · '+event.counts.demos+' games'));
   return card;
  }));
 }
@@ -37,7 +37,7 @@ fetch('events.json').then(response=>{
  if(!response.ok)throw new Error('Could not load the tournament archive.');
  return response.json();
 }).then(data=>{
- events=[...data].reverse();
+ events=data;
  for(const mode of [...new Set(events.map(event=>event.mode))].sort())$('mode').append(new Option(mode,mode));
  render();
 }).catch(error=>{$('summary').textContent=error.message;});
