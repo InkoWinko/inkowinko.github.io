@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Standalone tournament archive</title>
+<style>
+:root{color-scheme:dark;--bg:#10171b;--panel:#162126;--raised:#1d2b31;--line:#35464c;--text:#f0f5f5;--muted:#a8bbbf;--accent:#b4efcb;font:15px system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text)}main{width:min(100%,1220px);margin:auto;padding:clamp(16px,4vw,48px)}a{color:var(--accent);text-underline-offset:3px}h1{font-size:clamp(36px,7vw,64px);letter-spacing:-.055em;margin:24px 0 8px}.subnav{display:flex;gap:18px;flex-wrap:wrap}.controls{display:flex;flex-wrap:wrap;gap:12px;margin:22px 0 14px}label{display:grid;gap:4px;color:var(--muted)}
+input,select{font:inherit;color:var(--text);background:var(--raised);border:1px solid var(--line);border-radius:8px;padding:8px 12px}:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:12px}.card{display:grid;gap:5px;padding:14px;background:var(--panel);border:1px solid var(--line);border-radius:10px;text-decoration:none}.card:hover,.card:focus-visible{border-color:var(--accent)}.card span{color:var(--muted)}p{color:var(--muted)}
+</style>
+<main>
+<nav class="subnav" aria-label="Site pages"><a href="../../">Home</a><a href="../">Tournament stats</a><a href="../sauerduels/">SauerDuels series</a></nav>
+<header><h1>Standalone tournaments</h1></header>
+<div class="controls"><label>Find a tournament<input id="query" type="search"></label><label>Mode<select id="mode"><option value="">All modes</option></select></label></div>
+<p id="summary" role="status">Loading events…</p>
+<section class="grid" id="events" aria-label="Tournaments"></section>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+let events=[];
+function make(tag,text){const node=document.createElement(tag);if(text)node.textContent=text;return node;}
+function render(){
+ const query=$('query').value.trim().toLowerCase(),mode=$('mode').value;
+ const shown=events.filter(event=>(!mode||event.mode===mode)&&event.name.toLowerCase().includes(query));
+ $('summary').textContent=shown.length+' tournaments · '+shown.reduce((sum,event)=>sum+event.counts.demos,0).toLocaleString()+' recorded games';
+ $('events').replaceChildren(...shown.map(event=>{
+  const card=make('a');card.className='card';card.href='event.html?id='+event.id;
+  card.append(make('strong',event.name),make('span',event.counts.matches+' recorded matchups · '+event.counts.demos+' games'));
+  return card;
+ }));
+}
+$('query').oninput=render;
+$('mode').onchange=render;
+fetch('events.json').then(response=>{
+ if(!response.ok)throw new Error('Could not load the tournament archive.');
+ return response.json();
+}).then(data=>{
+ events=[...data].reverse();
+ for(const mode of [...new Set(events.map(event=>event.mode))].sort())$('mode').append(new Option(mode,mode));
+ render();
+}).catch(error=>{$('summary').textContent=error.message;});
+</script>
+</html>
