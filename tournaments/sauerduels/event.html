@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SauerDuels · Tournament Stats</title>
+<style>
+:root{color-scheme:dark;--bg:#10171b;--panel:#162126;--card:#1d2b31;--line:#35464c;--text:#f0f5f5;--muted:#a8bbbf;--accent:#b4efcb;--gold:#ffdc92;font:15px system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text)}main{max-width:1750px;margin:auto;padding:clamp(14px,3vw,48px)}h1,h2,h3,p{margin:0}h1{font-size:clamp(28px,4vw,48px);letter-spacing:-.05em;line-height:1.05}h2{font-size:20px}h3{font-size:15px}label{display:grid;gap:5px;color:var(--muted)}header,.bar,.browse{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{justify-content:space-between;align-items:flex-start;margin-bottom:24px}header p,.muted{color:var(--muted)}header p{margin-top:10px}select,button,summary,input{font:inherit}select,button{color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px}select,button,summary{cursor:pointer}button:hover,select:hover{border-color:var(--accent)}button[aria-pressed=true]{border-color:var(--accent);background:#294238;color:var(--accent)}:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.panel{border:1px solid var(--line);background:var(--panel);border-radius:14px;margin-bottom:20px;overflow:hidden}.bar,.browse,.details{padding:14px 18px}.bar{justify-content:space-between;border-bottom:1px solid var(--line)}.bar nav{display:flex;gap:6px;flex-wrap:wrap}.board{overflow:auto;background:#121c21;scrollbar-color:#617579 #182429}.lane{padding:12px 16px}.lane h3{margin:0 0 10px;color:var(--muted)}.grid{position:relative;display:flex;gap:34px;width:max-content;min-width:100%;padding:3px 2px 14px}.round{width:205px;min-width:205px;display:flex;flex-direction:column;gap:12px}.round>button{text-align:left;display:flex;gap:8px;justify-content:space-between;align-items:center}.round small{color:var(--muted);white-space:nowrap}.stack{display:flex;flex:1;flex-direction:column;justify-content:space-around;gap:8px}.match{position:relative;z-index:1;text-align:left;padding:0;width:100%;background:var(--card);overflow:hidden}.match>span{display:grid;grid-template-columns:22px minmax(0,1fr) 32px;gap:4px;align-items:center;min-height:25px;padding:2px 6px}.match>span+span{border-top:1px solid var(--line)}.match b{font-size:13px;overflow-wrap:anywhere}.match strong{text-align:right;font-variant-numeric:tabular-nums}.match .winner{color:var(--gold)}.match i{font:inherit;color:var(--muted);font-size:11px}.match[data-empty=true]{border-style:dashed}.link{position:absolute;background:#6d8588;pointer-events:none}.browse{align-items:end}.browse select{max-width:min(100%,400px)}.details{display:grid;gap:12px}.details p{color:var(--muted)}#path{display:flex;flex-wrap:wrap;gap:7px}.columns{position:relative;margin-left:auto}.columns summary{padding:8px 12px;border:1px solid var(--line);border-radius:8px}.column-menu{position:absolute;right:0;top:calc(100% + 5px);width:min(330px,78vw);max-height:330px;overflow:auto;padding:10px;background:var(--card);border:1px solid var(--line);border-radius:9px;z-index:5}.column-menu fieldset{min-width:0;border:1px solid var(--line);border-radius:8px;margin:10px 0 0;padding:6px 10px}.column-menu legend{color:var(--muted);padding:0 4px}.weapon-column-group+.weapon-column-group{border-top:1px solid var(--line);margin-top:7px;padding-top:3px}.weapon-column-group details{padding-left:21px}.weapon-column-group details summary{border:0;padding:2px 0;color:var(--muted);font-size:13px}.column-menu label{display:flex;align-items:center;gap:7px;margin:6px 0;color:var(--text)}.scroll{overflow:auto;max-height:65vh}table{width:100%;border-collapse:collapse;white-space:nowrap;font-variant-numeric:tabular-nums}th,td{padding:9px 13px;border-top:1px solid var(--line);text-align:right}thead th{position:sticky;top:0;background:#233238;color:var(--muted);z-index:2}th:first-child,td:first-child{position:sticky;left:0;text-align:left;background:#1b292f}thead th:first-child{z-index:3}tbody tr:first-child td{color:var(--accent)}td button{border:0;background:none;color:inherit;padding:0;text-decoration:underline;text-underline-offset:3px}.coverage{padding:10px 18px;border-top:1px solid var(--line);color:var(--muted)}[hidden]{display:none!important}@media(max-width:600px){.round{width:170px;min-width:170px}.grid{gap:24px}.columns{margin-left:0}.column-menu{left:0;right:auto}}
+
+.roster-scroll{overflow:auto}
+.roster-table{width:auto;min-width:min(100%,540px)}
+.roster-table th,.roster-table td{text-align:left}
+.roster-table tbody tr:first-child td{color:var(--text)}
+.roster-table tbody th{background:#1b292f;color:var(--text)}
+#table tbody tr:nth-child(odd){--stats-row:#162126}
+#table tbody tr:nth-child(even){--stats-row:#20323e}
+#table tbody td{background:var(--stats-row)}
+
+.event-picker-wrap{display:grid;gap:5px;color:var(--muted);font-size:13px;width:min(310px,100%)}
+.event-picker{position:relative;color:var(--text);font-size:15px}
+.event-picker summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);list-style:none}
+.event-picker summary::-webkit-details-marker{display:none}
+.event-picker summary:hover,.event-picker[open] summary{border-color:var(--accent)}
+.picker-caret{width:8px;height:8px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 3px 4px 0}
+.event-picker[open] .picker-caret{transform:rotate(225deg);margin-bottom:0}
+.event-options{position:absolute;z-index:10;top:calc(100% + 5px);inset-inline:0;max-height:min(340px,50vh);overflow:auto;padding:5px;border:1px solid var(--line);border-radius:10px;background:var(--panel);box-shadow:0 10px 24px #0007}
+.event-options button{display:block;width:100%;text-align:left;background:transparent;border-color:transparent}
+.event-options button:hover,.event-options button:focus-visible{background:var(--card);border-color:var(--accent);outline-offset:-2px}
+.event-options button[aria-current=true]{background:#294238;color:var(--accent)}
+.site-nav{margin-bottom:16px}.site-nav a{color:var(--accent);text-underline-offset:3px}
+.tournament-banner{display:block;width:min(100%,560px);height:auto;margin:0 auto clamp(16px,3vw,28px)}
+</style>
+<main>
+<nav class="site-nav" aria-label="Site pages"><a href="../../">Home</a> · <a href="../">Standalone tournaments</a> · <a href="./">SauerDuels archive</a></nav>
+<img class="tournament-banner" src="../black-ice-banner.png" width="1024" height="512" alt="Cube 2 Sauerbraten Tournament Stats">
+<header><div><h1 id="eventTitle"></h1><p id="eventInfo"></p></div><div class="event-picker-wrap">
+ <span id="eventPickerLabel">Tournament</span>
+ <details id="eventPicker" class="event-picker">
+  <summary id="eventPickerButton" aria-labelledby="eventPickerLabel eventPickerValue"><span id="eventPickerValue"></span><span class="picker-caret" aria-hidden="true"></span></summary>
+  <div id="eventOptions" class="event-options" role="group" aria-labelledby="eventPickerLabel"></div>
+ </details>
+</div></header>
+<section class="panel" id="rosters" aria-labelledby="rostersTitle" hidden>
+ <div class="bar"><h2 id="rostersTitle">Team rosters</h2></div>
+ <div class="roster-scroll" id="rosterTable"></div>
+</section>
+<section class="panel" aria-labelledby="bracketTitle">
+ <div class="bar"><h2 id="bracketTitle">Bracket</h2><nav aria-label="Bracket view"><button type="button" data-lane="all">All rounds</button><button type="button" data-lane="upper">Winners</button><button type="button" data-lane="lower">Losers</button></nav></div>
+ <div class="board" id="board" tabindex="0" aria-label="Scrollable tournament bracket"></div>
+</section>
+<section class="panel" aria-labelledby="statsTitle" style="overflow:visible" id="stats">
+ <div class="details"><h2 id="statsTitle">Tournament stats</h2><nav aria-label="Stats scope" id="path"></nav><p id="rosterNote" hidden></p><p id="matchNote" hidden></p></div>
+ <div class="browse">
+  <label>Round<select id="round"></select></label>
+  <label>Match<select id="match"></select></label>
+  <label>Game<select id="game"></select></label>
+  <label id="teamFilter">Team<select id="team"></select></label><label>Player<select id="participant"></select></label>
+  <details class="columns"><summary>Stats columns</summary><div class="column-menu"><button id="defaults" type="button">Restore defaults</button><div id="columnList"></div></div></details>
+ </div>
+ <p id="coverage" class="coverage" role="status"></p><div class="scroll" id="table" tabindex="0" aria-label="Selected tournament stats"></div>
+</section>
+</main>
+<script>
+(async()=>{
+'use strict';
+const $=id=>document.getElementById(id);
+const id=new URLSearchParams(location.search).get('id');
+if(!/^(?:0?[1-9]|[12][0-9]|3[0-5])$/.test(id ?? ''))throw new Error('Choose an event from the SauerDuels archive.');
+const res=await fetch('data/'+id.padStart(2,'0')+'.json');
+if(!res.ok)throw new Error('Could not load this event.');
+const events=[await res.json()];
+let tournament=events.at(-1),lane='all',scope={round:'',match:'',game:'',participant:'',team:''};
+const storageKey='off-meta-tactics-columns-v1';
+const defaultFields=['games','frags','deaths','kd','accuracy','totalDamage','totalNet'];
+const fields=[...new Set(['games',...events.flatMap(event=>event.rounds.flatMap(round=>round.matches.flatMap(match=>match.games.flatMap(game=>Object.keys(game.rows[0] || {})))))])]
+ .filter(key=>!['demoName','gameMode','playerName','mapName','winLoss','participant','tournamentTeam'].includes(key));
+let columns=null;
+try {
+ const saved=JSON.parse(localStorage.getItem(storageKey));
+ if(Array.isArray(saved))columns=saved.filter(key=>fields.includes(key));
+} catch {}
+function element(tag,text,css) {
+ const node=document.createElement(tag);
+ if(text!=null)node.textContent=text;
+ if(css)node.className=css;
+ return node;
+}
+function button(text,handler,pressed) {
+ const node=element('button',text);node.type='button';node.onclick=handler;
+ if(pressed!==undefined)node.setAttribute('aria-pressed',String(pressed));
+ return node;
+}
+function choices(id,items,selected) {
+ const menu=$(id);
+ menu.replaceChildren(...items.map(([value,label])=>new Option(label,value)));
+ menu.value=items.some(([value])=>String(value)===String(selected))?selected:items[0][0];
+}
+function jump(round='',match='',game='',scroll=false) {
+ scope={round,match:String(match),game,participant:'',team:''};
+ render();
+ if(scroll)$('stats').scrollIntoView({block:'start'});
+}
+function board() {
+ const container=$('board');
+ const left=container.scrollLeft;
+ container.replaceChildren();
+ document.querySelectorAll('[data-lane]').forEach(node=>node.setAttribute('aria-pressed',String(node.dataset.lane===lane)));
+ const groupSections=[...new Set(tournament.rounds.map(round=>round.section).filter(section=>section.startsWith('group-')))];
+ const sections=[...groupSections.map(section=>[section,'Group '+section.at(-1).toUpperCase()]),
+  ['upper',groupSections.length?'Playoffs':'Winners bracket'],['lower','Losers bracket']];
+ for(const [side,label] of sections) {
+  if(lane!=='all' && lane!==side || !tournament.rounds.some(round=>round.section===side))continue;
+  const section=element('section',null,'lane'),grid=element('div',null,'grid');
+  section.append(element('h3',label),grid);container.append(section);
+  const cards=new Map();
+  for(const round of tournament.rounds.filter(item=>item.section===side)) {
+   const column=element('div',null,'round'),stack=element('div',null,'stack');
+   const title=button(round.title,()=>jump(round.title,'','',true),scope.round===round.title&&!scope.match);
+   if(side==='upper' && round.best && tournament.name!=='2022.2 OMTS FFA')title.append(element('small','BO'+round.best));
+   column.append(title,stack);grid.append(column);
+   for(const match of round.matches) {
+    const card=button('',()=>jump(round.title,match.id,'',true),scope.match===String(match.id));
+    card.className='match';card.dataset.empty=String(!match.games.length);
+    card.setAttribute('aria-label','Match '+match.id+' · '+match.players.join(' vs ')+' · '+match.scores.join('–')+(match.games.length?'':' · No demo stats'));
+    card.title='Match '+match.id+(match.games.length?'':' · No demo stats');
+    match.players.forEach((name,index)=>{
+     const row=element('span');
+     row.append(element('i',match.seeds[index]),element('b',name),element('strong',match.scores[index],match.scores[index]>match.scores[1-index]?'winner':''));
+     card.append(row);
+    });
+    stack.append(card);cards.set(match.id,[card,match.advance]);
+   }
+  }
+  requestAnimationFrame(()=>{
+   if(!grid.isConnected)return;
+   const base=grid.getBoundingClientRect();
+   for(const [card,next] of cards.values()) {
+    if(!cards.has(next))continue;
+    const a=card.getBoundingClientRect(),b=cards.get(next)[0].getBoundingClientRect();
+    const x=a.right-base.left,y=a.top+a.height/2-base.top;
+    const tx=b.left-base.left,ty=b.top+b.height/2-base.top,mid=(x+tx)/2;
+    if(tx<=x)continue;
+    for(const [left,top,width,height] of [[x,y,mid-x,1],[mid,Math.min(y,ty),1,Math.abs(ty-y)+1],[mid,ty,tx-mid,1]]) {
+     const line=element('span',null,'link');
+     Object.assign(line.style,{left:left+'px',top:top+'px',width:width+'px',height:height+'px'});
+     grid.prepend(line);
+    }
+   }
+  });
+ }
+ container.scrollLeft=left;
+}
+const names={games:'Games',kd:'K/D',accuracy:'Accuracy (%)',flagsScored:'Captures',flagsReturned:'Flag returns',totalDamage:'Damage',totalNet:'Net damage',
+ flagCarryKills:'Flag carry kills',flagCarryDamage:'Flag carry damage',totalTms:'Total missed attacks'};
+const weapons={fi:'Fist',sg:'Shotgun',cg:'Chaingun',rl:'Rocket launcher',ri:'Rifle',gl:'Grenade launcher',pi:'Pistol'};
+const weaponFields={acc:'accuracy (%)',usg:'damage share (%)',dmg:'damage',net:'net damage',hit:'hits',kills:'kills',tms:'missed attacks'};
+function label(key) {
+ const [prefix,field]=key.split('_');
+ if(weapons[prefix]&&weaponFields[field])return weapons[prefix]+' '+weaponFields[field];
+ return names[key] || key[0].toUpperCase()+key.slice(1).replace(/([a-z])([A-Z])/g,'$1 $2');
+}
+const format=value=>typeof value==='number'?value.toLocaleString(undefined,{maximumFractionDigits:2}):value??'—';
+function stat(rows,key) {
+ if(key==='games')return new Set(rows.map(row=>row.demoName)).size;
+ if(key==='kd'){
+  const frags=stat(rows,'frags'),deaths=stat(rows,'deaths');
+  return deaths?frags/deaths:frags?'∞':null;
+ }
+ const values=rows.map(row=>row[key]).filter(value=>typeof value==='number'&&Number.isFinite(value));
+ if(!values.length)return null;
+ const sum=values.reduce((total,value)=>total+value,0);
+ return /^(accuracy|average)|_(acc|usg)$/.test(key)?sum/values.length:sum;
+}
+function saveColumns() {
+ try{localStorage.setItem(storageKey,JSON.stringify(columns));}catch{}
+ drawStats();
+}
+function selectedColumns() {
+ return columns ?? (tournament.rosters ? ['games','flagsScored','flagsReturned',...defaultFields.slice(1)] : defaultFields);
+}
+function columnMenu() {
+ const list=$('columnList');
+ list.replaceChildren();
+ const controls=[];
+ function checkbox(parent,title,keys) {
+  const item=element('label'),check=element('input');
+  check.type='checkbox';
+  controls.push({check,keys});
+  check.onchange=()=>{
+   const current=new Set(selectedColumns());
+   for(const key of keys) {
+    if(check.checked)current.add(key);
+    else current.delete(key);
+   }
+   columns=[...current];
+   sync();
+   saveColumns();
+  };
+  item.append(check,document.createTextNode(title));
+  parent.append(item);
+ }
+ function sync() {
+  const current=new Set(selectedColumns());
+  for(const {check,keys} of controls) {
+   const count=keys.filter(key=>current.has(key)).length;
+   check.checked=count===keys.length;
+   check.indeterminate=count>0 && count<keys.length;
+  }
+ }
+ function section(title) {
+  const group=element('fieldset');
+  group.append(element('legend',title));
+  list.append(group);
+  return group;
+ }
+ const weaponKeys=new Set();
+ const weaponGroups=[
+  ['acc','Accuracy'],['dmg','Damage'],['kills','Kills'],['hit','Hits'],
+  ['usg','Damage share'],['net','Net damage'],['tms','Missed attacks']
+ ];
+ const weaponStats=section('Weapon stats');
+ for(const [suffix,title] of weaponGroups) {
+  const keys=Object.keys(weapons).map(prefix=>prefix+'_'+suffix).filter(key=>fields.includes(key));
+  if(!keys.length)continue;
+  keys.forEach(key=>weaponKeys.add(key));
+  const group=element('div',null,'weapon-column-group');
+  checkbox(group,'Show '+title+' (all weapons)',keys);
+  const individual=element('details');
+  individual.append(element('summary','Choose weapons for '+title.toLowerCase()));
+  for(const key of keys)checkbox(individual,label(key),[key]);
+  group.append(individual);
+  weaponStats.append(group);
+ }
+ const remaining=fields.filter(key=>!weaponKeys.has(key));
+ const categories=[
+  ['Flag stats',/flag|capture/i],
+  ['Movement',/speed|distance|ground|inair|jump|teleport/i],
+  ['Items and power-ups',/pickup|picked|quad|armour|health/i]
+ ];
+ for(const [title,pattern] of categories) {
+  const keys=remaining.filter(key=>pattern.test(key));
+  if(!keys.length)continue;
+  const group=section(title);
+  for(const key of keys) {
+   checkbox(group,label(key),[key]);
+   remaining.splice(remaining.indexOf(key),1);
+  }
+ }
+ if(remaining.length) {
+  const group=section('Overall stats');
+  for(const key of remaining)checkbox(group,label(key),[key]);
+  list.prepend(group);
+ }
+ sync();
+}
+function selection() {
+ const round=tournament.rounds.find(item=>item.title===scope.round);
+ const matches=round?round.matches:tournament.rounds.flatMap(item=>item.matches);
+ const match=matches.find(item=>String(item.id)===scope.match);
+ const games=(match?[match]:matches).flatMap(item=>item.games);
+ return {round,match,matches,games};
+}
+function drawStats() {
+ const {round,match,matches,games}=selection();
+ const selected=scope.game?games.filter(item=>item.name===scope.game):games;
+ const rows=selected.flatMap(game=>game.rows);
+ const teams=tournament.rosters?[...new Set(matches.flatMap(item=>item.players))].sort():[];
+ const teamRows=scope.team?rows.filter(row=>row.tournamentTeam===scope.team):rows;
+ const players=[...new Set(teamRows.map(row=>row.participant))].sort((a,b)=>a.localeCompare(b));
+ $('teamFilter').hidden=!teams.length;
+ choices('team',[['','All teams'],...teams.map(name=>[name,name])],scope.team);
+ $('rosterNote').hidden=!tournament.rosters;
+ const roster=scope.team?tournament.rosters?.[scope.team]:null;
+ $('rosterNote').textContent=[roster?scope.team+' roster · '+roster.join(', '):'',tournament.note||''].filter(Boolean).join(' · ');
+ choices('round',[['','Whole tournament'],...tournament.rounds.map(item=>[item.title,item.title])],scope.round);
+ choices('match',[['','All matches'],...matches.map(item=>[item.id,'#'+item.id+' · '+item.players.join(' vs ')])],scope.match);
+ choices('game',[['','All recorded games'],...games.map(item=>[item.name,item.map+' · '+item.name])],scope.game);
+ choices('participant',[['','Everyone together'],...players.map(name=>[name,name])],scope.participant);
+ $('match').disabled=!matches.length;$('game').disabled=!games.length;
+ $('path').replaceChildren(button('Whole tournament',()=>jump(),!round&&!match&&!scope.game));
+ if(round)$('path').append(button(round.title,()=>jump(round.title),!match&&!scope.game));
+ if(match)$('path').append(button('#'+match.id+' · '+match.players.join(' vs ')+' · '+match.scores.join('–'),()=>jump(scope.round,match.id),!scope.game));
+ if(scope.game)$('path').append(element('span',selected[0]?.map || scope.game,'muted'));
+ $('matchNote').hidden=!match?.note;
+ $('matchNote').textContent=match?.note || '';
+ const filtered=scope.participant?teamRows.filter(row=>row.participant===scope.participant):teamRows;
+ $('coverage').textContent=selected.length
+  ? selected.length+' recorded '+(selected.length===1?'game':'games')+' · '+(scope.participant?scope.participant+' · ':'')+'Accuracy is averaged across player games.'
+  : 'No demo stats are available for this selection.';
+ if(!filtered.length){
+  $('table').replaceChildren();
+  if(selected.length)$('coverage').textContent='No recorded stats for '+scope.participant+' in this selection.';
+  return;
+ }
+ const active=fields.filter(key=>selectedColumns().includes(key)),table=element('table');
+ const header=table.createTHead().insertRow();
+ for(const title of ['Participant',...active.map(label)]){
+  const th=element('th',title);th.scope='col';header.append(th);
+ }
+ const body=table.createTBody();
+ const groups=scope.participant?[[scope.participant,filtered]]:[[scope.team || 'Everyone together',filtered],
+  ...(!scope.team ? teams.map(name=>[name,filtered.filter(row=>row.tournamentTeam===name)]).filter(([,items])=>items.length) : []),
+  ...players.map(name=>[name,filtered.filter(row=>row.participant===name)]).filter(([,items])=>items.length)];
+ for(const [name,items] of groups){
+  const tr=body.insertRow(),td=tr.insertCell();
+  if(name==='Everyone together'||scope.participant||name===scope.team)td.textContent=name;
+  else td.append(button(name,()=>{
+   if(teams.includes(name)){scope.team=name;scope.participant='';}
+   else scope.participant=name;
+   drawStats();
+  }));
+  for(const key of active)tr.insertCell().textContent=format(stat(items,key));
+ }
+ $('table').replaceChildren(table);
+}
+function render(){board();drawStats();}
+const eventPicker=$('eventPicker');
+const eventTrigger=$('eventPickerButton');
+const eventButtons=events.map(item=>button(item.name,()=>{
+ tournament=item;
+ eventHeader();
+ columnMenu();
+ jump();
+ eventPicker.open=false;
+ eventTrigger.focus();
+}));
+$('eventOptions').append(...eventButtons,button('Browse all 35 events',()=>{location.href='./';}));
+function updateEventPicker() {
+ $('eventPickerValue').textContent=tournament.name;
+ eventButtons.forEach((node,index)=>{
+  if(events[index]===tournament)node.setAttribute('aria-current','true');
+  else node.removeAttribute('aria-current');
+ });
+}
+eventPicker.addEventListener('keydown',event=>{
+ if(event.key==='Escape' && eventPicker.open) {
+  event.preventDefault();
+  eventPicker.open=false;
+  eventTrigger.focus();
+  return;
+ }
+ const index=eventButtons.indexOf(event.target);
+ if(index<0 && !['ArrowDown','ArrowUp'].includes(event.key))return;
+ let next;
+ if(event.key==='ArrowDown')next=index<0?events.indexOf(tournament):(index+1)%eventButtons.length;
+ if(event.key==='ArrowUp')next=index<0?events.indexOf(tournament):(index+eventButtons.length-1)%eventButtons.length;
+ if(event.key==='Home')next=0;
+ if(event.key==='End')next=eventButtons.length-1;
+ if(next===undefined)return;
+ event.preventDefault();
+ eventPicker.open=true;
+ eventButtons[next].focus();
+});
+document.addEventListener('click',event=>{
+ if(!eventPicker.contains(event.target))eventPicker.open=false;
+});
+function drawRosters() {
+ const rosters=tournament.rosters;
+ $('rosters').hidden=!rosters;
+ $('rosterTable').replaceChildren();
+ if(!rosters)return;
+ const table=element('table',null,'roster-table');
+ const header=table.createTHead().insertRow();
+ for(const label of ['Team','Members']){
+  const heading=element('th',label);
+  heading.scope='col';header.append(heading);
+ }
+ const body=table.createTBody();
+ for(const [name,players] of Object.entries(rosters)){
+  const row=body.insertRow(),heading=element('th',name);
+  heading.scope='row';
+  row.append(heading,element('td',players.join(', ')));
+ }
+ $('rosterTable').append(table);
+}
+function eventHeader(){
+ updateEventPicker();
+ drawRosters();
+ $('eventTitle').textContent=tournament.name;
+ const matches=tournament.rounds.flatMap(round=>round.matches);
+ $('eventInfo').textContent=tournament.mode+' · '+tournament.date+' · '+tournament.format+' · '+tournament.counts.demos+' of '+tournament.counts.sourceDemos+' archive demos linked';
+ const original=element('a','Original Challonge bracket');
+ original.href=tournament.bracket;
+ original.style.color='var(--accent)';
+ const demos=element('a','Demo archive');
+ demos.href=tournament.demoArchive;demos.style.color='var(--accent)';
+ $('eventInfo').append(document.createTextNode(' · '),original,document.createTextNode(' · '),demos);
+ document.querySelectorAll('[data-lane="upper"],[data-lane="lower"]').forEach(node=>{
+  node.hidden=!tournament.rounds.some(round=>round.section===node.dataset.lane);
+ });
+ const upper=document.querySelector('[data-lane="upper"]');
+ if(tournament.format==='Group stage')upper.textContent='Playoffs';;
+}
+document.querySelectorAll('[data-lane]').forEach(node=>node.onclick=()=>{lane=node.dataset.lane;board();});
+$('round').onchange=event=>jump(event.target.value);
+$('match').onchange=event=>{
+ const round=tournament.rounds.find(item=>item.matches.some(match=>String(match.id)===event.target.value));
+ jump(round?.title||scope.round,event.target.value);
+};
+$('game').onchange=event=>{
+ const game=event.target.value;
+ if(!game){jump(scope.round,scope.match);return;}
+ const round=tournament.rounds.find(item=>item.matches.some(match=>match.games.some(item=>item.name===game)));
+ const match=round.matches.find(item=>item.games.some(item=>item.name===game));
+ jump(round.title,match.id,game);
+};
+$('participant').onchange=event=>{scope.participant=event.target.value;drawStats();};
+$('team').onchange=event=>{scope.team=event.target.value;scope.participant='';drawStats();};
+$('defaults').onclick=()=>{columns=null;columnMenu();saveColumns();};
+window.addEventListener('resize',board);
+eventHeader();columnMenu();render();
+})().catch(error=>{
+ const main=document.querySelector('main');
+ main.replaceChildren();
+ const message=document.createElement('p');message.textContent=error.message;
+ const link=document.createElement('a');link.href='./';link.textContent='Back to SauerDuels';
+ main.append(message,link);
+});
+</script>
+</html>

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SauerDuels · Tournament Stats</title>
+<style>
+:root{color-scheme:dark;--bg:#10171b;--panel:#162126;--raised:#1d2b31;--line:#35464c;--text:#f0f5f5;--muted:#a8bbbf;--accent:#b4efcb;font:15px system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text)}main{width:min(100%,1100px);margin:auto;padding:clamp(16px,4vw,48px)}
+a{color:var(--accent);text-underline-offset:3px}h1{font-size:clamp(36px,7vw,64px);letter-spacing:-.055em;margin:24px 0 4px}h2{margin:0 0 14px}p{color:var(--muted)}.subnav{display:flex;gap:18px;flex-wrap:wrap}.filters{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0 14px}
+button{font:inherit;color:var(--text);background:var(--raised);border:1px solid var(--line);border-radius:8px;padding:8px 14px;cursor:pointer}button[aria-pressed=true]{border-color:var(--accent);background:#294238;color:var(--accent)}:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.panel{padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;margin:0 0 20px}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap;text-align:left}th,td{padding:9px 12px;border-top:1px solid var(--line)}thead th{color:var(--muted)}tbody tr:nth-child(even){background:#20323e}[hidden]{display:none!important}details summary{cursor:pointer;font-size:18px;font-weight:650}details[open] summary{margin-bottom:12px}.muted{color:var(--muted)}
+</style>
+<main>
+<nav class="subnav" aria-label="Site pages"><a href="../../">Home</a><a href="../">Standalone tournaments</a></nav>
+<header><h1>SauerDuels</h1><p>Browse the Effic, FFA, and Insta duel series.</p></header>
+<nav class="filters" aria-label="Game mode"><button data-mode="" aria-pressed="true">All modes</button><button data-mode="Effic">Effic</button><button data-mode="FFA">FFA</button><button data-mode="Insta">Insta</button></nav>
+<p id="summary" role="status">Loading events…</p>
+<section class="panel" aria-labelledby="eventsTitle"><h2 id="eventsTitle">Events</h2><div class="scroll" id="events"></div></section>
+<details class="panel"><summary>Series placements</summary><p>Titles and runner-up finishes for the selected mode.</p><div class="scroll" id="placements"></div></details>
+<details class="panel" id="modeStats" hidden><summary>Player stats by mode</summary><p>Totals include linked demos. Accuracy is averaged per recorded player game.</p><div class="scroll" id="seriesStats"></div></details>
+<p>Results and dates from the <a href="https://sauerduels.sauertracker.net/results/">SauerDuels archive</a>.</p>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const filters=[...document.querySelectorAll('[data-mode]')];
+let mode='',events=[];
+function table(headers,rows){
+ const grid=document.createElement('table'),head=grid.createTHead().insertRow(),body=grid.createTBody();
+ for(const name of headers){const th=document.createElement('th');th.scope='col';th.textContent=name;head.append(th);}
+ for(const fields of rows){const tr=body.insertRow();for(const field of fields){
+  const td=tr.insertCell();
+  if(field instanceof Node)td.append(field);else td.textContent=field??'—';
+ }}
+ return grid;
+}
+function link(label,href){const a=document.createElement('a');a.href=href;a.textContent=label;return a;}
+function render(){
+ const selected=events.filter(event=>!mode||event.mode===mode),stats=new Map();
+ for(const button of filters)button.setAttribute('aria-pressed',String(button.dataset.mode===mode));
+ $('summary').textContent=selected.length+' events · '+selected.reduce((sum,event)=>sum+event.counts.demos,0).toLocaleString()+' games with stats';
+ const sorted=[...selected].sort((a,b)=>b.number-a.number);
+ $('events').replaceChildren(table(['Event','Date','Mode','Winner','Games with stats','Bracket'],sorted.map(event=>[
+  link(event.name,'event.html?id='+event.number),event.date,event.mode==='Ffa'?'FFA':event.mode,event.champion,event.counts.demos,
+  link('Challonge',event.bracket)
+ ])));
+ for(const event of selected)for(const [name,stat] of [[event.champion,'titles'],[event.runnerUp,'runnerUp']]){
+  if(!name)continue;
+  if(!stats.has(name))stats.set(name,{titles:0,runnerUp:0});
+  stats.get(name)[stat]++;
+ }
+ $('modeStats').hidden=!mode;
+ if(mode){
+  const totals=new Map();
+  for(const event of selected)for(const [name,entry] of Object.entries(event.playerTotals)){
+   if(!totals.has(name))totals.set(name,{games:0,frags:0,damage:0,accuracySum:0,accuracyCount:0,matchWins:0});
+   const total=totals.get(name);
+   for(const key of Object.keys(total))total[key]+=entry[key];
+  }
+  const rows=[...totals].sort(([a,x],[b,y])=>y.matchWins-x.matchWins||y.games-x.games||a.localeCompare(b));
+  $('seriesStats').replaceChildren(table(['Player','Match wins','Recorded games','Frags','Damage','Accuracy'],rows.map(([name,total])=>[
+   name,total.matchWins,total.games,total.games?total.frags:null,total.games?total.damage.toLocaleString():null,
+   total.accuracyCount?(total.accuracySum/total.accuracyCount).toFixed(2)+'%':null
+  ])));
+ }
+ $('placements').replaceChildren(table(['Player','Titles','Runner-up','Finals'],[...stats]
+  .sort(([a,x],[b,y])=>y.titles-x.titles||y.runnerUp-x.runnerUp||a.localeCompare(b))
+  .map(([name,row])=>[name,row.titles,row.runnerUp,row.titles+row.runnerUp])));
+}
+for(const button of filters)button.onclick=()=>{mode=button.dataset.mode;render();};
+fetch('events.json').then(response=>{
+ if(!response.ok)throw new Error('Could not load the event list.');
+ return response.json();
+}).then(data=>{events=data;render();}).catch(error=>{$('summary').textContent=error.message;});
+</script>
+</html>

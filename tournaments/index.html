@@ -29,6 +29,7 @@
 .event-options button[aria-current=true]{background:#294238;color:var(--accent)}
 .site-nav{margin-bottom:16px}.site-nav a{color:var(--accent);text-underline-offset:3px}
 .tournament-banner{display:block;width:min(100%,560px);height:auto;margin:0 auto clamp(16px,3vw,28px)}
+.picker-category{color:var(--muted);font-size:12px;padding:8px 9px 3px}
 </style>
 <main>
 <nav class="site-nav" aria-label="Site pages"><a href="../">Home</a> · <a href="../gallery/">Colour gallery</a></nav>
@@ -317,7 +318,9 @@ const eventButtons=events.map(item=>button(item.name,()=>{
  eventPicker.open=false;
  eventTrigger.focus();
 }));
-$('eventOptions').append(...eventButtons);
+$('eventOptions').append(element('div','Standalone tournaments','picker-category'),...eventButtons,
+ element('div','Tournament series','picker-category'),
+ button('SauerDuels',()=>{location.href='sauerduels/';}));
 function updateEventPicker() {
  $('eventPickerValue').textContent=tournament.name;
  eventButtons.forEach((node,index)=>{
