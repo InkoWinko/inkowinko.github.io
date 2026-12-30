@@ -278,9 +278,11 @@ async function initClans({clans,events,players}){
   $('status').textContent='Clan profile not found.';
   return;
  }
- const response=await fetch(new URL('clans/stats.json',root));
+ const response=await fetch(new URL('clans/stats.json?v=2',root));
  if(!response.ok)throw Error('Could not load clan stats.');
- const {fields,clans:details}=await response.json();
+ const payload=await response.json();
+ const details=payload.clans??payload;
+ const fields=payload.fields??[];
  const relevant=selected?[details[selected]]:Object.values(details);
  const present=new Set();
  const statRows=entries=>entries.map(([id,stats])=>{
