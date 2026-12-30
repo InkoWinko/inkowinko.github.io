@@ -18,6 +18,20 @@ const modes = {instagib:'Insta',efficiency:'Effic','efficiency ctf':'Effic CTF',
 const events = [];
 const players = new Map();
 const slug = name => name.trim().normalize('NFC').toLowerCase();
+const clans = new Map();
+const clanLabels = new Map(Object.entries({
+ '!s':'!s',rb:'RB',sp4nk:'sp4nk',sq:'sQ',dk:'DK',dm:'DM',av:'AV',w00p:'w00p',og:'OG'
+}));
+function clan(team,eventId){
+ const tag=slug(team).replace(/^\[|\]/g,'');
+ const base=tag.replace(/\s*#?\s*\d+$/,'');
+ const temporary=/^(?:mix(?:\s*team)?\s*\d*|mx|xtra)$/.test(tag);
+ const id=temporary?tag+':'+eventId:clanLabels.has(base)?base:tag;
+ if(!clans.has(id))clans.set(id,{name:clanLabels.get(id)??team,aliases:new Set(),events:new Map(),players:new Map()});
+ const entry=clans.get(id);
+ entry.aliases.add(team);
+ return entry;
+}
 const core = ['frags','deaths','totalDamage'];
 const flagStats = ['flagsScored','flagsReturned','flagCarryKills','flagCarryDamage'];
 const weapons = ['fi','sg','cg','rl','ri','gl','pi'];
@@ -87,6 +101,7 @@ for(const [i,scope] of series.entries()) {
    ...corrected.rounds.flatMap(round=>round.matches.flatMap(match=>match.players))
   ])] : [];
   events.push({name:meta.name,mode,series:scope.key,href,games:meta.counts.demos,date:meta.date??null,teams});
+  for(const name of teams)if(typeof name==='string'&&name.trim())statsFor(clan(name,eventId),eventId);
   for(const roster of Object.values(corrected.rosters??{}))for(const name of roster){
    const entry=player(name,1);
    if(entry)statsFor(entry,eventId);
@@ -108,6 +123,36 @@ for(const [i,scope] of series.entries()) {
     }
     const hasLoser=game.rows.some(row=>row.winLoss==='loss');
     const isFlagMode=/ctf/i.test(mode);
+    const clanRows=new Map();
+    for(const row of game.rows){
+     if(!row.tournamentTeam)continue;
+     const registered=clan(row.tournamentTeam,eventId);
+     if(!clanRows.has(registered))clanRows.set(registered,[]);
+     clanRows.get(registered).push(row);
+    }
+    for(const [registered,rows] of clanRows){
+     const stats=statsFor(registered,eventId);
+     const oldSum=stats.accuracySum,oldCount=stats.accuracyCount;
+     addGame(stats,rows,isFlagMode,hasLoser);
+     const perPlayer=new Map();
+     for(const row of rows){
+      const name=row.participant||row.playerName;
+      if(!name?.trim())continue;
+      const id=slug(name);
+      if(!registered.players.has(id))registered.players.set(id,{events:new Map()});
+      if(!perPlayer.has(id))perPlayer.set(id,[]);
+      perPlayer.get(id).push(row);
+     }
+     stats.accuracySum=oldSum;
+     stats.accuracyCount=oldCount;
+     for(const [id,playerRows] of perPlayer){
+      const memberStats=statsFor(registered.players.get(id),eventId);
+      const priorSum=memberStats.accuracySum,priorCount=memberStats.accuracyCount;
+      addGame(memberStats,playerRows,isFlagMode,hasLoser);
+      stats.accuracySum+=memberStats.accuracySum-priorSum;
+      stats.accuracyCount+=memberStats.accuracyCount-priorCount;
+     }
+    }
     for(const [entry,rows] of participants){
      addGame(statsFor(entry,eventId),rows,isFlagMode,hasLoser);
      collectDetails(slug(entry.name),eventId,rows,isFlagMode);
@@ -119,7 +164,15 @@ for(const [i,scope] of series.entries()) {
 const directory=[...players.entries()].map(([id,p])=>({
  id,name:p.name,aliases:[...p.aliases].filter(a=>a!==p.name),events:[...p.events]
 })).sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
-fs.writeFileSync(path.join(root,'players/index.json'),JSON.stringify({series,events,players:directory})+'\n');
+const clanIndex=[...clans.entries()].map(([id,c])=>({
+ id,name:c.name,aliases:[...c.aliases],events:[...c.events.keys()]
+})).sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
+const clanStats=Object.fromEntries([...clans].map(([id,c])=>[id,{
+ events:[...c.events],players:[...c.players].map(([player,entry])=>[player,[...entry.events]])
+}]));
+fs.mkdirSync(path.join(root,'clans'),{recursive:true});
+fs.writeFileSync(path.join(root,'clans/stats.json'),JSON.stringify(clanStats)+'\n');
+fs.writeFileSync(path.join(root,'players/index.json'),JSON.stringify({series,events,players:directory,clans:clanIndex})+'\n');
 for(const events of Object.values(details))for(const slots of Object.values(events)){
  for(let i=0;i<slots.length;i++){
   if(Array.isArray(slots[i]))slots[i][0]=Number(slots[i][0].toFixed(4));

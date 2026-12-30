@@ -77,16 +77,17 @@ function resultPanel(title,items){
  panel.append(list);
  return panel;
 }
-function initHub({series,events,players}){
+function clanUrl(clan){
+ const url=new URL('clans/',root);
+ if(clan)url.searchParams.set('name',clan.id);
+ return url.href;
+}
+function clanMatches(clan,q){
+ return [clan.id,clan.name,...clan.aliases].some(alias=>normalize(alias).includes(q));
+}
+function initHub({series,events,players,clans=[]}){
  const bySeries=new Map(series.map(s=>[s.key,s.name]));
  const query=$('query');
- const teams=new Map();
- for(const event of events)for(const name of event.teams??[]){
-  const id=normalize(name).replace(/^\[|\]$/g,'');
-  if(!teams.has(id))teams.set(id,{name,aliases:new Set(),events:new Set()});
-  const entry=teams.get(id);
-  entry.aliases.add(normalize(name));entry.aliases.add(id);entry.events.add(event);
- }
  for(const group of series.filter(s=>s.key!=='standalone')){
   const count=events.filter(e=>e.series===group.key).length;
   const playerCount=players.filter(p=>p.events.some(([id])=>events[id].series===group.key)).length;
@@ -111,7 +112,7 @@ function initHub({series,events,players}){
    return;
   }
   const matchedPlayers=players.filter(p=>playerMatches(p,q));
-  const matchedTeams=[...teams.values()].filter(team=>[...team.aliases].some(alias=>alias.includes(q))).sort((a,b)=>Number(b.aliases.has(q))-Number(a.aliases.has(q))||a.name.localeCompare(b.name));
+  const matchedTeams=clans.filter(team=>clanMatches(team,q)).sort((a,b)=>Number(b.id===q)-Number(a.id===q)||a.name.localeCompare(b.name));
   const matchedEvents=events.filter(e=>normalize([e.name,e.mode,bySeries.get(e.series)].join(' ')).includes(q));
   const people=resultPanel('Players',matchedPlayers.slice(0,20).map(p=>[
    link(p.name,playerUrl(p)),p.events.length+' events · '+summarize(p.events.map(([,s])=>s)).games+' recorded games'
@@ -122,9 +123,12 @@ function initHub({series,events,players}){
   if(!matchedTeams.length)teamPanel.append(node('p','No matches.'));
   for(const team of matchedTeams){
    const details=node('details');
-   details.append(node('summary',team.name+' · '+team.events.size+' '+(team.events.size===1?'event':'events')));
+   const title=node('strong');title.append(link(team.name,clanUrl(team)));
+   teamPanel.append(title);
+   details.append(node('summary',team.events.length+' '+(team.events.length===1?'tournament':'tournaments')));
    const list=node('ul');
-   for(const event of team.events){
+   for(const id of team.events){
+    const event=events[id];
     const item=node('li');item.append(link(event.name,event.href),node('span',bySeries.get(event.series)+' · '+event.mode));list.append(item);
    }
    details.append(list);teamPanel.append(details);
@@ -268,11 +272,80 @@ function initPlayers({series,events,players}){
   $('columnStatus').textContent='Additional stats columns could not load.';
  });
 }
+async function initClans({clans,events,players}){
+ const selected=new URLSearchParams(location.search).get('name');
+ if(selected&&!clans.some(clan=>clan.id===selected)){
+  $('status').textContent='Clan profile not found.';
+  return;
+ }
+ const response=await fetch(new URL('clans/stats.json',root));
+ if(!response.ok)throw Error('Could not load clan stats.');
+ const details=await response.json();
+ if(!selected){
+  $('intro').textContent='Search for a clan or team to see its tournament history and stats.';
+  $('clanDirectory').hidden=false;
+  function render(){
+   const query=normalize($('clanQuery').value);
+   const matched=clans.filter(clan=>clanMatches(clan,query));
+   $('clanList').replaceChildren(table(['Clan','Events','Recorded games'],matched.map(clan=>[
+    link(clan.name,clanUrl(clan)),clan.events.length,summarize(details[clan.id].events.map(([,s])=>s)).games
+   ])));
+   $('status').textContent=matched.length+' clans and teams';
+  }
+  $('clanQuery').oninput=render;
+  render();
+  return;
+ }
+ const clan=clans.find(clan=>clan.id===selected);
+ const recorded=details[clan.id];
+ const byPlayer=new Map(players.map(player=>[player.id,player]));
+ const modes=[...new Set(recorded.events.map(([id])=>events[id].mode))].sort();
+ $('clanMode').replaceChildren(new Option('All modes',''),...modes.map(mode=>new Option(mode,mode)));
+ $('clanMode').onchange=render;
+ document.title=clan.name+' · Clan Stats';
+ $('title').textContent=clan.name;
+ $('intro').textContent='Global clan stats across recorded tournaments.';
+ $('clanProfile').hidden=false;
+ function render(){
+  const mode=$('clanMode').value;
+  const filter=entries=>entries.filter(([id])=>!mode||events[id].mode===mode);
+  const selected=filter(recorded.events);
+  const total=summarize(selected.map(([,stats])=>stats));
+  const visible=metrics.filter(([key])=>!key.startsWith('flag')||total[key]!=null);
+  const labels=visible.map(([,label])=>label);
+  const values=rows=>{
+   const summary=summarize(rows);
+   return visible.map(([key])=>summary[key]);
+  };
+  $('status').textContent=selected.length+' tournaments · '+total.games+' recorded games';
+  $('clanFacts').replaceChildren(...visible.map(([key,label])=>{
+   const box=node('div',null,'fact');box.append(node('span',label),node('strong',number(total[key])));return box;
+  }));
+  const groups=new Map();
+  for(const [id,stats] of selected){
+   const name=events[id].mode;
+   if(!groups.has(name))groups.set(name,[]);
+   groups.get(name).push(stats);
+  }
+  $('clanModes').replaceChildren(table(['Mode',...labels],[...groups].sort().map(([name,rows])=>[name,...values(rows)])));
+  $('clanEvents').replaceChildren(table(['Tournament',...labels],selected.map(([id,stats])=>[
+   link(events[id].name,events[id].href),...values([stats])
+  ])));
+  const members=recorded.players.map(([id,all])=>[byPlayer.get(id),filter(all).map(([,stats])=>stats)])
+   .filter(([player,rows])=>player&&rows.length)
+   .sort(([a,x],[b,y])=>summarize(y).games-summarize(x).games||a.name.localeCompare(b.name));
+  $('clanPlayers').replaceChildren(table(['Player',...labels],members.map(([player,rows])=>[
+   link(player.name,playerUrl(player)),...values(rows)
+  ])));
+ }
+ render();
+}
 try {
  const response=await fetch(new URL('players/index.json',root));
  if(!response.ok)throw Error('Could not load tournament stats.');
  const data=await response.json();
- if(document.body.dataset.page==='players')initPlayers(data);else initHub(data);
+ if(document.body.dataset.page==='clans')await initClans(data);
+ else if(document.body.dataset.page==='players')initPlayers(data);else initHub(data);
 } catch(error){
  $('status').textContent=error.message;
 }

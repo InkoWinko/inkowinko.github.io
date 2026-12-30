@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en-GB">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Clan Stats · Sauerbraten</title>
+<link rel="stylesheet" href="../archive.css">
+<body data-page="clans">
+<main>
+ <nav class="nav" aria-label="Clan stats navigation"><a href="../">Tournament home</a><a href="./">All clans</a></nav>
+ <header><h1 id="title">Clan stats</h1><p id="intro"></p></header>
+ <p id="status" role="status">Loading clan stats…</p>
+ <section id="clanDirectory" hidden>
+  <div class="toolbar"><label>Find a clan<input id="clanQuery" type="search" placeholder="Clan name or tag"></label></div>
+  <div class="scroll panel" id="clanList" tabindex="0" aria-label="Clans"></div>
+ </section>
+ <section id="clanProfile" hidden>
+  <div class="toolbar"><label>Mode<select id="clanMode"></select></label></div>
+  <div id="clanFacts" class="facts" aria-label="Clan totals"></div>
+  <p>Clan totals use each demo’s recorded lineups. Numbered squads are combined for recognised clans. A game between two squads of the same clan counts once, with no clan win.</p>
+  <section class="section"><h2>By mode</h2><div id="clanModes" class="scroll panel" tabindex="0" aria-label="Clan stats by mode"></div></section>
+  <section class="section"><h2>Tournaments played</h2><div id="clanEvents" class="scroll panel" tabindex="0" aria-label="Clan stats by tournament"></div></section>
+  <section class="section"><h2>Players for this clan</h2><div id="clanPlayers" class="scroll panel" tabindex="0" aria-label="Stats recorded for this clan by player"></div></section>
+ </section>
+</main>
+<script src="../archive.js" type="module"></script>
+</body>
+</html>
