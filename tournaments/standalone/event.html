@@ -70,6 +70,7 @@
  <p id="coverage" class="coverage" role="status"></p><div class="scroll" id="table" tabindex="0" aria-label="Selected tournament stats"></div>
 </section>
 </main>
+<script src="../name-fixes.js"></script>
 <script>
 (async()=>{
 'use strict';
@@ -78,7 +79,7 @@ const id=new URLSearchParams(location.search).get('id');
 if(!/^(?:0?[1-9]|[12][0-9]|3[0-5])$/.test(id ?? ''))throw new Error('Choose an event from the standalone archive.');
 const res=await fetch('data/'+id.padStart(2,'0')+'.json');
 if(!res.ok)throw new Error('Could not load this event.');
-const events=[await res.json()];
+const events=[applyTournamentNameFixes(await res.json())];
 let tournament=events.at(-1),lane='all',scope={round:'',match:'',game:'',participant:'',team:''};
 const storageKey='off-meta-tactics-columns-v1';
 const defaultFields=['games','frags','deaths','kd','accuracy','totalDamage','totalNet'];
