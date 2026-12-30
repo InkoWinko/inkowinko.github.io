@@ -27,7 +27,7 @@ function clan(team,eventId){
  const base=tag.replace(/\s*#?\s*\d+$/,'');
  const temporary=/^(?:mix(?:\s*team)?\s*\d*|mx|xtra)$/.test(tag);
  const id=temporary?tag+':'+eventId:clanLabels.has(base)?base:tag;
- if(!clans.has(id))clans.set(id,{name:clanLabels.get(id)??team,aliases:new Set(),events:new Map(),players:new Map()});
+ if(!clans.has(id))clans.set(id,{id,name:clanLabels.get(id)??team,aliases:new Set(),events:new Map(),players:new Map()});
  const entry=clans.get(id);
  entry.aliases.add(team);
  return entry;
@@ -60,7 +60,7 @@ function collectDetails(slots,rows,isFlagMode){
 function player(name,rank=0) {
  if(typeof name!=='string' || !name.trim())return null;
  const id=slug(name);
- if(!players.has(id))players.set(id,{name:name.trim(),rank,aliases:new Set(),events:new Map()});
+ if(!players.has(id))players.set(id,{name:name.trim(),rank,aliases:new Set(),events:new Map(),teams:new Map()});
  const entry=players.get(id);
  if(rank>entry.rank){entry.aliases.add(entry.name);entry.name=name.trim();entry.rank=rank;}
  if(name.trim()!==entry.name)entry.aliases.add(name.trim());
@@ -125,6 +125,14 @@ for(const [i,scope] of series.entries()) {
     for(const row of game.rows){
      if(!row.tournamentTeam)continue;
      const registered=clan(row.tournamentTeam,eventId);
+     const member=players.get(slug(row.participant||row.playerName||''));
+     if(member){
+      const team=row.tournamentTeam;
+      const tag=slug(team).replace(/^\[|\]/g,'');
+      const key=registered.id+'\0'+tag;
+      if(!member.teams.has(key))member.teams.set(key,{clan:registered.id,team,events:new Set()});
+      member.teams.get(key).events.add(eventId);
+     }
      if(!clanRows.has(registered))clanRows.set(registered,[]);
      clanRows.get(registered).push(row);
     }
@@ -163,7 +171,8 @@ for(const [i,scope] of series.entries()) {
  }
 }
 const directory=[...players.entries()].map(([id,p])=>({
- id,name:p.name,aliases:[...p.aliases].filter(a=>a!==p.name),events:[...p.events]
+ id,name:p.name,aliases:[...p.aliases].filter(a=>a!==p.name),events:[...p.events],
+ teams:[...p.teams.values()].map(entry=>({...entry,events:[...entry.events]})).sort((a,b)=>a.team.localeCompare(b.team))
 })).sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
 const clanIndex=[...clans.entries()].map(([id,c])=>({
  id,name:c.name,aliases:[...c.aliases],events:[...c.events.keys()]
