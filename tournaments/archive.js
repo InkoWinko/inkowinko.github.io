@@ -30,11 +30,30 @@ function playerUrl(player,scope='',query=''){
 function playerMatches(player,query){
  return normalize(player.name).includes(query)||player.aliases.some(alias=>normalize(alias).includes(query));
 }
-function table(headers,rows){
+function table(headers,rows,sorting){
  if(!rows.length)return node('p','No results.');
+ if(sorting){
+  const index=headers.indexOf(sorting.column);
+  if(index>=0)rows=[...rows].sort((a,b)=>{
+   const key=value=>value instanceof Node?value.textContent:value==='∞'?Infinity:value;
+   const x=key(a[index]),y=key(b[index]);
+   if(x==null||y==null)return x==null?(y==null?0:1):-1;
+   const compare=typeof x==='number'&&typeof y==='number'?(x===y?0:x<y?-1:1):String(x).localeCompare(String(y),undefined,{numeric:true});
+   return sorting.direction*compare;
+  });
+ }
  const t=node('table'),head=t.createTHead().insertRow();
  headers.forEach((title,i)=>{
-  const th=node('th',title,i>0?'numeric':'');th.scope='col';head.append(th);
+  const th=node('th',title,i>0?'numeric':'');th.scope='col';
+  if(sorting){
+   const current=sorting.column===title;
+   if(current)th.setAttribute('aria-sort',sorting.direction===1?'ascending':'descending');
+   const button=node('button',title+(current?(sorting.direction===1?' ↑':' ↓'):''),'sort-header');
+   button.type='button';
+   button.onclick=()=>sorting.change(title,i);
+   th.append(button);
+  }
+  head.append(th);
  });
  const body=t.createTBody();
  for(const row of rows){
@@ -61,6 +80,13 @@ function resultPanel(title,items){
 function initHub({series,events,players}){
  const bySeries=new Map(series.map(s=>[s.key,s.name]));
  const query=$('query');
+ const teams=new Map();
+ for(const event of events)for(const name of event.teams??[]){
+  const id=normalize(name).replace(/^\[|\]$/g,'');
+  if(!teams.has(id))teams.set(id,{name,aliases:new Set(),events:new Set()});
+  const entry=teams.get(id);
+  entry.aliases.add(normalize(name));entry.aliases.add(id);entry.events.add(event);
+ }
  for(const group of series.filter(s=>s.key!=='standalone')){
   const count=events.filter(e=>e.series===group.key).length;
   const playerCount=players.filter(p=>p.events.some(([id])=>events[id].series===group.key)).length;
@@ -85,15 +111,28 @@ function initHub({series,events,players}){
    return;
   }
   const matchedPlayers=players.filter(p=>playerMatches(p,q));
+  const matchedTeams=[...teams.values()].filter(team=>[...team.aliases].some(alias=>alias.includes(q))).sort((a,b)=>Number(b.aliases.has(q))-Number(a.aliases.has(q))||a.name.localeCompare(b.name));
   const matchedEvents=events.filter(e=>normalize([e.name,e.mode,bySeries.get(e.series)].join(' ')).includes(q));
   const people=resultPanel('Players',matchedPlayers.slice(0,20).map(p=>[
    link(p.name,playerUrl(p)),p.events.length+' events · '+summarize(p.events.map(([,s])=>s)).games+' recorded games'
   ]));
   if(matchedPlayers.length>20)people.append(link('View all '+matchedPlayers.length+' matching players',playerUrl(null,'',query.value.trim())));
-  $('results').replaceChildren(people,resultPanel('Tournaments',matchedEvents.map(e=>[
+  const teamPanel=node('section',null,'panel team-results');
+  teamPanel.append(node('h3','Teams'));
+  if(!matchedTeams.length)teamPanel.append(node('p','No matches.'));
+  for(const team of matchedTeams){
+   const details=node('details');
+   details.append(node('summary',team.name+' · '+team.events.size+' '+(team.events.size===1?'event':'events')));
+   const list=node('ul');
+   for(const event of team.events){
+    const item=node('li');item.append(link(event.name,event.href),node('span',bySeries.get(event.series)+' · '+event.mode));list.append(item);
+   }
+   details.append(list);teamPanel.append(details);
+  }
+  $('results').replaceChildren(people,teamPanel,resultPanel('Tournaments',matchedEvents.map(e=>[
    link(e.name,e.href),bySeries.get(e.series)+' · '+e.mode+' · '+e.games+' recorded games'
   ])));
-  $('status').textContent=matchedPlayers.length+' matching players · '+matchedEvents.length+' matching tournaments';
+  $('status').textContent=matchedPlayers.length+' matching players · '+matchedTeams.length+' matching teams · '+matchedEvents.length+' matching tournaments';
  }
  $('searchForm').addEventListener('submit',event=>{event.preventDefault();render();});
  query.addEventListener('input',render);
@@ -116,36 +155,39 @@ function initPlayers({series,events,players}){
   return;
  }
  if(scope)$('nav').append(link(scope.name+' events',scope.href),link(scope.name+' players',playerUrl(null,scope.key)));
- if(!person){
+ const directory=!person;
+ const relevantPlayers=directory?players.filter(p=>eventRows(p).length):[person];
+ let recordedDetails=null;
+ function entries(p){
+  const list=eventRows(p);
+  if(!recordedDetails||!Object.hasOwn(recordedDetails.details,p.id))return list;
+  const {fields,details}=recordedDetails;
+  return list.map(([id,stats])=>{
+   const extra={};
+   (details[p.id][id]??[]).forEach((value,index)=>{if(value!=null)extra[fields[index]]=value;});
+   return [id,{...stats,extra}];
+  });
+ }
+ if(directory){
   $('directory').hidden=false;
+  $('directoryColumns').append($('statColumns'));
   $('title').textContent=scope?scope.name+' player stats':'All player stats';
-  $('intro').textContent='Find a player to see their tournament history and recorded stats.';
+  $('intro').textContent='Choose your stats and click a column heading to sort the player table.';
   addOptions($('scope'),scopes,scope?.key??'');
   $('scope').onchange=()=>{location.href=playerUrl(null,$('scope').value,$('playerQuery').value.trim());};
   $('playerQuery').value=params.get('q')??'';
-  function render(){
-   const query=normalize($('playerQuery').value);
-   const matched=players.filter(p=>eventRows(p).length&&playerMatches(p,query));
-   $('playerList').replaceChildren(table(['Player','Events','Recorded games'],matched.map(p=>[
-    link(p.name,playerUrl(p,scope?.key)),eventRows(p).length,summarize(eventRows(p).map(([,s])=>s)).games
-   ])));
-   $('status').textContent=matched.length+' players · '+title;
-  }
-  $('playerQuery').oninput=render;
-  render();
-  return;
+ }else{
+  document.title=person.name+' · '+title+' · Player Stats';
+  $('profile').hidden=false;
+  $('title').textContent=person.name;
+  $('intro').textContent=title+' · Recorded tournament stats';
+  $('nav').append(link('Back to player directory',playerUrl(null,scope?.key)));
+  const modes=[...new Set(eventRows(person).map(([id])=>events[id].mode))].sort();
+  addOptions($('mode'),[['','All modes'],...modes.map(mode=>[mode,mode])],'');
+  const participated=new Set(person.events.map(([id])=>events[id].series));
+  addOptions($('profileScope'),scopes.filter(([key])=>!key||participated.has(key)||key===scope?.key),scope?.key??'');
+  $('profileScope').onchange=()=>{location.href=playerUrl(person,$('profileScope').value);};
  }
- document.title=person.name+' · '+title+' · Player Stats';
- $('profile').hidden=false;
- $('title').textContent=person.name;
- $('intro').textContent=title+' · Recorded tournament stats';
- $('nav').append(link('Back to player directory',playerUrl(null,scope?.key)));
- let history=eventRows(person);
- const modes=[...new Set(history.map(([id])=>events[id].mode))].sort();
- addOptions($('mode'),[['','All modes'],...modes.map(mode=>[mode,mode])],'');
- const participated=new Set(person.events.map(([id])=>events[id].series));
- addOptions($('profileScope'),scopes.filter(([key])=>!key||participated.has(key)||key===scope?.key),scope?.key??'');
- $('profileScope').onchange=()=>{location.href=playerUrl(person,$('profileScope').value);};
  const defaultColumns=metrics.map(([key])=>key);
  const available=new Map(metrics);
  const preferenceKey='sauerbraten-player-profile-columns-v1';
@@ -167,8 +209,27 @@ function initPlayers({series,events,players}){
   for(const key of defaultColumns)selectedColumns.add(key);
   renderPicker();updateColumns();
  };
+ const sorting={column:'Games',direction:-1,change(title,index){
+  sorting.direction=sorting.column===title?-sorting.direction:index===0?1:-1;
+  sorting.column=title;
+  render();
+  $('playerList').querySelectorAll('.sort-header')[index]?.focus({preventScroll:true});
+ }};
+ function renderDirectory(){
+  const query=normalize($('playerQuery').value);
+  const matched=relevantPlayers.filter(p=>playerMatches(p,query));
+  const totals=matched.map(p=>[p,summarize(entries(p).map(([,stats])=>stats))]);
+  const visible=[...available].filter(([key])=>selectedColumns.has(key)&&(!key.startsWith('flag')||totals.some(([,total])=>total[key]!=null)));
+  const headers=['Player','Events',...visible.map(([,label])=>label)];
+  if(!headers.includes(sorting.column)){sorting.column='Player';sorting.direction=1;}
+  $('playerList').replaceChildren(table(headers,totals.map(([p,total])=>[
+   link(p.name,playerUrl(p,scope?.key)),eventRows(p).length,...visible.map(([key])=>total[key])
+  ]),sorting));
+  $('status').textContent=matched.length+' players · '+title;
+ }
  function render(){
-  const selected=history.filter(([id])=>!$('mode').value||events[id].mode===$('mode').value);
+  if(directory){renderDirectory();return;}
+  const selected=entries(person).filter(([id])=>!$('mode').value||events[id].mode===$('mode').value);
   const total=summarize(selected.map(([,s])=>s));
   const visible=[...available].filter(([key])=>selectedColumns.has(key)&&(!key.startsWith('flag')||total[key]!=null));
   const summaries=visible.filter(([key])=>defaultColumns.includes(key)).map(([key,label])=>{
@@ -190,24 +251,16 @@ function initPlayers({series,events,players}){
    link(events[id].name,events[id].href),...values([stats])
   ])));
  }
- $('mode').onchange=render;
+ if(directory)$('playerQuery').oninput=render;else $('mode').onchange=render;
  renderPicker();
  render();
  fetch(new URL('players/stat-columns.json',root)).then(response=>{
   if(!response.ok)throw Error('Additional stats columns could not load.');
   return response.json();
  }).then(({fields,details})=>{
-  const recorded=Object.hasOwn(details,person.id)?details[person.id]:{};
+  recordedDetails={fields,details};
   const present=new Set();
-  history=history.map(([id,stats])=>{
-   const extra={};
-   (recorded[id]??[]).forEach((value,index)=>{
-    if(value==null)return;
-    extra[fields[index]]=value;
-    present.add(fields[index]);
-   });
-   return [id,{...stats,extra}];
-  });
+  for(const p of relevantPlayers)for(const [,stats] of entries(p))for(const key of Object.keys(stats.extra??{}))present.add(key);
   for(const key of fields)if(present.has(key))available.set(key,columnLabel(key));
   renderPicker();render();
  }).catch(()=>{

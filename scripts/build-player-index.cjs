@@ -82,7 +82,11 @@ for(const [i,scope] of series.entries()) {
   const href=i<2 ? scope.key+'/event.html?id='+id : 'standalone/event.html?series='+scope.key+'&id='+id;
   const mode=modes[meta.mode.toLowerCase()]??meta.mode;
   const eventId=events.length;
-  events.push({name:meta.name,mode,series:scope.key,href,games:meta.counts.demos,date:meta.date??null});
+  const teams=corrected.rosters ? [...new Set([
+   ...Object.keys(corrected.rosters),
+   ...corrected.rounds.flatMap(round=>round.matches.flatMap(match=>match.players))
+  ])] : [];
+  events.push({name:meta.name,mode,series:scope.key,href,games:meta.counts.demos,date:meta.date??null,teams});
   for(const roster of Object.values(corrected.rosters??{}))for(const name of roster){
    const entry=player(name,1);
    if(entry)statsFor(entry,eventId);
