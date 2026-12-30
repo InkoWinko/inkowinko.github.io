@@ -44,9 +44,7 @@ const extraFields = [
 ];
 const isAverage = key=>key.startsWith('average')||/_(acc|usg)$/.test(key);
 const details = Object.create(null);
-function collectDetails(id,eventId,rows,isFlagMode){
- const fields=(details[id]??=Object.create(null));
- const slots=(fields[eventId]??=[]);
+function collectDetails(slots,rows,isFlagMode){
  extraFields.forEach((key,i)=>{
   if(!isFlagMode&&/flag/i.test(key))return;
   const values=rows.map(r=>r[key]).filter(Number.isFinite);
@@ -149,13 +147,16 @@ for(const [i,scope] of series.entries()) {
       const memberStats=statsFor(registered.players.get(id),eventId);
       const priorSum=memberStats.accuracySum,priorCount=memberStats.accuracyCount;
       addGame(memberStats,playerRows,isFlagMode,hasLoser);
+      collectDetails((stats.columns??=[]),playerRows,isFlagMode);
+      collectDetails((memberStats.columns??=[]),playerRows,isFlagMode);
       stats.accuracySum+=memberStats.accuracySum-priorSum;
       stats.accuracyCount+=memberStats.accuracyCount-priorCount;
      }
     }
     for(const [entry,rows] of participants){
      addGame(statsFor(entry,eventId),rows,isFlagMode,hasLoser);
-     collectDetails(slug(entry.name),eventId,rows,isFlagMode);
+     const fields=(details[slug(entry.name)]??=Object.create(null));
+     collectDetails((fields[eventId]??=[]),rows,isFlagMode);
     }
    }
   }
@@ -167,11 +168,15 @@ const directory=[...players.entries()].map(([id,p])=>({
 const clanIndex=[...clans.entries()].map(([id,c])=>({
  id,name:c.name,aliases:[...c.aliases],events:[...c.events.keys()]
 })).sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
+const clanEntries=entries=>[...entries].map(([id,stats])=>[id,{
+ ...stats,columns:stats.columns?.map(value=>Array.isArray(value)?[round(value[0]),value[1]]:round(value))
+}]);
+const round=value=>Number.isFinite(value)?Number(value.toFixed(4)):value;
 const clanStats=Object.fromEntries([...clans].map(([id,c])=>[id,{
- events:[...c.events],players:[...c.players].map(([player,entry])=>[player,[...entry.events]])
+ events:clanEntries(c.events),players:[...c.players].map(([player,entry])=>[player,clanEntries(entry.events)])
 }]));
 fs.mkdirSync(path.join(root,'clans'),{recursive:true});
-fs.writeFileSync(path.join(root,'clans/stats.json'),JSON.stringify(clanStats)+'\n');
+fs.writeFileSync(path.join(root,'clans/stats.json'),JSON.stringify({fields:extraFields,clans:clanStats})+'\n');
 fs.writeFileSync(path.join(root,'players/index.json'),JSON.stringify({series,events,players:directory,clans:clanIndex})+'\n');
 for(const events of Object.values(details))for(const slots of Object.values(events)){
  for(let i=0;i<slots.length;i++){

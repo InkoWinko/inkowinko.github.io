@@ -280,19 +280,71 @@ async function initClans({clans,events,players}){
  }
  const response=await fetch(new URL('clans/stats.json',root));
  if(!response.ok)throw Error('Could not load clan stats.');
- const details=await response.json();
+ const {fields,clans:details}=await response.json();
+ const relevant=selected?[details[selected]]:Object.values(details);
+ const present=new Set();
+ const statRows=entries=>entries.map(([id,stats])=>{
+  const {columns,...core}=stats;
+  const extra={};
+  columns?.forEach((value,index)=>{
+   if(value==null)return;
+   extra[fields[index]]=value;
+   present.add(fields[index]);
+  });
+  return [id,{...core,extra}];
+ });
+ for(const record of relevant){
+  record.events=statRows(record.events);
+  if(selected)record.players=record.players.map(([player,entries])=>[player,statRows(entries)]);
+ }
+ const available=new Map(metrics);
+ for(const field of fields)if(present.has(field))available.set(field,columnLabel(field));
+ const defaults=metrics.map(([key])=>key);
+ const preferenceKey='sauerbraten-clan-columns-v1';
+ const readSetting=key=>{
+  try{return JSON.parse(localStorage.getItem(key));}catch{return null;}
+ };
+ const saveSetting=(key,value)=>{
+  try{localStorage.setItem(key,JSON.stringify(value));}catch{}
+ };
+ const saved=readSetting(preferenceKey);
+ const checked=new Set(Array.isArray(saved)?saved:defaults);
+ const chosen=()=>[...available].filter(([key])=>checked.has(key));
+ function mountPicker(render){
+  const update=()=>{saveSetting(preferenceKey,[...checked]);render();};
+  const build=()=>buildColumnPicker($('columnGroups'),available,checked,update);
+  $('resetClanColumns').onclick=()=>{checked.clear();for(const key of defaults)checked.add(key);build();update();};
+  build();
+ }
  if(!selected){
   $('intro').textContent='Search for a clan or team to see its tournament history and stats.';
   $('clanDirectory').hidden=false;
+  $('clanDirectoryColumns').append($('clanColumns'));
+  const viewKey='sauerbraten-clan-full-table-v1';
+  const toggle=$('clanFullTable');
+  toggle.checked=readSetting(viewKey)===true;
+  toggle.onchange=()=>{saveSetting(viewKey,toggle.checked);render();};
+  const sorting={column:'Games',direction:-1,change(label,index){
+   sorting.direction=sorting.column===label?-sorting.direction:index===0?1:-1;
+   sorting.column=label;render();
+   $('clanList').querySelectorAll('.sort-header')[index]?.focus({preventScroll:true});
+  }};
   function render(){
    const query=normalize($('clanQuery').value);
    const matched=clans.filter(clan=>clanMatches(clan,query));
-   $('clanList').replaceChildren(table(['Clan','Events','Recorded games'],matched.map(clan=>[
-    link(clan.name,clanUrl(clan)),clan.events.length,summarize(details[clan.id].events.map(([,s])=>s)).games
-   ])));
+   const full=toggle.checked;
+   $('clanColumns').hidden=!full;
+   const columns=full?chosen():[['games','Recorded games']];
+   const headers=['Clan','Events',...columns.map(([,label])=>label)];
+   if(full&&!headers.includes(sorting.column)){sorting.column='Clan';sorting.direction=1;}
+   $('clanList').replaceChildren(table(headers,matched.map(clan=>{
+    const total=summarize(details[clan.id].events.map(([,stats])=>stats));
+    return [link(clan.name,clanUrl(clan)),clan.events.length,...columns.map(([key])=>total[key])];
+   }),full?sorting:undefined));
    $('status').textContent=matched.length+' clans and teams';
   }
   $('clanQuery').oninput=render;
+  mountPicker(render);
   render();
   return;
  }
@@ -311,14 +363,14 @@ async function initClans({clans,events,players}){
   const filter=entries=>entries.filter(([id])=>!mode||events[id].mode===mode);
   const selected=filter(recorded.events);
   const total=summarize(selected.map(([,stats])=>stats));
-  const visible=metrics.filter(([key])=>!key.startsWith('flag')||total[key]!=null);
+  const visible=chosen();
   const labels=visible.map(([,label])=>label);
   const values=rows=>{
    const summary=summarize(rows);
    return visible.map(([key])=>summary[key]);
   };
   $('status').textContent=selected.length+' tournaments · '+total.games+' recorded games';
-  $('clanFacts').replaceChildren(...visible.map(([key,label])=>{
+  $('clanFacts').replaceChildren(...visible.filter(([key])=>defaults.includes(key)).map(([key,label])=>{
    const box=node('div',null,'fact');box.append(node('span',label),node('strong',number(total[key])));return box;
   }));
   const groups=new Map();
@@ -338,6 +390,7 @@ async function initClans({clans,events,players}){
    link(player.name,playerUrl(player)),...values(rows)
   ])));
  }
+ mountPicker(render);
  render();
 }
 try {

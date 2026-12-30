@@ -10,11 +10,17 @@
  <header><h1 id="title">Clan stats</h1><p id="intro"></p></header>
  <p id="status" role="status">Loading clan stats…</p>
  <section id="clanDirectory" hidden>
-  <div class="toolbar"><label>Find a clan<input id="clanQuery" type="search" placeholder="Clan name or tag"></label></div>
+  <div class="toolbar"><label>Find a clan<input id="clanQuery" type="search" placeholder="Clan name or tag"></label><label><span>Table view</span><span><input id="clanFullTable" type="checkbox"> Show full stats</span></label></div>
+  <div id="clanDirectoryColumns"></div>
   <div class="scroll panel" id="clanList" tabindex="0" aria-label="Clans"></div>
  </section>
  <section id="clanProfile" hidden>
   <div class="toolbar"><label>Mode<select id="clanMode"></select></label></div>
+  <details class="panel stat-columns" id="clanColumns">
+   <summary>Stats columns</summary>
+   <button id="resetClanColumns" type="button">Restore defaults</button>
+   <div id="columnGroups"></div>
+  </details>
   <div id="clanFacts" class="facts" aria-label="Clan totals"></div>
   <p>Clan totals use each demo’s recorded lineups. Numbered squads are combined for recognised clans. A game between two squads of the same clan counts once, with no clan win.</p>
   <section class="section"><h2>By mode</h2><div id="clanModes" class="scroll panel" tabindex="0" aria-label="Clan stats by mode"></div></section>
@@ -22,6 +28,6 @@
   <section class="section"><h2>Players for this clan</h2><div id="clanPlayers" class="scroll panel" tabindex="0" aria-label="Stats recorded for this clan by player"></div></section>
  </section>
 </main>
-<script src="../archive.js" type="module"></script>
+<script src="../archive.js?v=clan-columns" type="module"></script>
 </body>
 </html>
