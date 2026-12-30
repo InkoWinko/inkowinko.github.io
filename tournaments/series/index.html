@@ -10,7 +10,7 @@ input,select{font:inherit;color:var(--text);background:var(--raised);border:1px 
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:12px}.card{display:grid;gap:5px;padding:14px;background:var(--panel);border:1px solid var(--line);border-radius:10px;text-decoration:none}.card:hover,.card:focus-visible{border-color:var(--accent)}.card span{color:var(--muted)}p{color:var(--muted)}
 </style>
 <main>
-<nav class="subnav" aria-label="Site pages"><a href="../../">Home</a><a href="../">Tournament stats</a><a href="../standalone/">Standalone events</a><a href="../sauerduels/">SauerDuels</a><a href="?id=scl">SCL</a><a href="?id=ecs">eCS</a><a href="?id=sts">STS</a></nav>
+<nav class="subnav" aria-label="Site pages"><a href="../../">Home</a><a href="../">Tournament home</a><a id="seriesPlayers" href="../players/">Series player stats</a><a href="../standalone/">Standalone events</a><a href="../sauerduels/">SauerDuels</a><a href="?id=scl">SCL</a><a href="?id=ecs">eCS</a><a href="?id=sts">STS</a></nav>
 <header><h1 id="seriesTitle">Tournament series</h1></header>
 <div class="controls"><label>Find a tournament<input id="query" type="search"></label><label>Mode<select id="mode"><option value="">All modes</option></select></label></div>
 <p id="summary" role="status">Loading events…</p>
@@ -24,6 +24,7 @@ const seriesNames={scl:'SCL',ecs:'eCS',sts:'STS'};
 const requested=new URLSearchParams(location.search).get('id');
 const series=Object.hasOwn(seriesNames,requested)?requested:'scl';
 document.title=seriesNames[series]+' Tournament Archive';
+$('seriesPlayers').href='../players/?series='+series;
 $('seriesTitle').textContent=seriesNames[series]+' tournaments';
 function make(tag,text){const node=document.createElement(tag);if(text)node.textContent=text;return node;}
 function render(){

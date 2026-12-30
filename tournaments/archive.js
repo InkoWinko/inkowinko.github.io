@@ -1,0 +1,181 @@
+import { summarize } from './player-totals.js';
+
+const root = new URL('./', import.meta.url);
+const $ = id => document.getElementById(id);
+const fmt = new Intl.NumberFormat(undefined,{maximumFractionDigits:2});
+const number = value => value==null ? '—' : typeof value==='number' ? fmt.format(value) : value;
+const normalize = value => value.normalize('NFC').toLowerCase().trim();
+const metrics = [
+ ['games','Games'], ['wins','Wins'], ['frags','Frags'], ['deaths','Deaths'], ['kd','K/D'],
+ ['totalDamage','Damage'], ['accuracy','Accuracy (%)'], ['flagsScored','Captures'],
+ ['flagsReturned','Returns'], ['flagCarryKills','Flag carry kills'], ['flagCarryDamage','Flag carry damage']
+];
+const node = (tag,text,css) => {
+ const el=document.createElement(tag);
+ if(text!=null)el.textContent=text;
+ if(css)el.className=css;
+ return el;
+};
+const link = (text,href) => {
+ const a=node('a',text);a.href=new URL(href,root);return a;
+};
+function playerUrl(player,scope='',query=''){
+ const url=new URL('players/',root);
+ if(player)url.searchParams.set('name',player.id);
+ if(scope)url.searchParams.set('series',scope);
+ if(query)url.searchParams.set('q',query);
+ return url.href;
+}
+function playerMatches(player,query){
+ return normalize(player.name).includes(query)||player.aliases.some(alias=>normalize(alias).includes(query));
+}
+function table(headers,rows){
+ if(!rows.length)return node('p','No results.');
+ const t=node('table'),head=t.createTHead().insertRow();
+ headers.forEach((title,i)=>{
+  const th=node('th',title,i>0?'numeric':'');th.scope='col';head.append(th);
+ });
+ const body=t.createTBody();
+ for(const row of rows){
+  const tr=body.insertRow();
+  row.forEach((value,i)=>{
+   const td=tr.insertCell();
+   if(i>0)td.className='numeric';
+   if(value instanceof Node)td.append(value);else td.textContent=number(value);
+  });
+ }
+ return t;
+}
+function resultPanel(title,items){
+ const panel=node('section',null,'panel');
+ panel.append(node('h3',title));
+ if(!items.length){panel.append(node('p','No matches.'));return panel;}
+ const list=node('ul');
+ for(const [a,description] of items){
+  const li=node('li');li.append(a,node('span',description));list.append(li);
+ }
+ panel.append(list);
+ return panel;
+}
+function initHub({series,events,players}){
+ const bySeries=new Map(series.map(s=>[s.key,s.name]));
+ const query=$('query');
+ for(const group of series.filter(s=>s.key!=='standalone')){
+  const count=events.filter(e=>e.series===group.key).length;
+  const playerCount=players.filter(p=>p.events.some(([id])=>events[id].series===group.key)).length;
+  const card=node('article',null,'card');
+  const links=node('div',null,'card-links');
+  links.append(link('Browse events',group.href),link('Player stats',playerUrl(null,group.key)));
+  card.append(node('strong',group.name),node('span',count+' events · '+playerCount+' players','meta'),links);
+  $('series').append(card);
+ }
+ for(const event of events.filter(e=>e.series==='standalone')){
+  const card=node('article',null,'card');
+  const title=node('strong');title.append(link(event.name,event.href));
+  card.append(title,node('span',event.mode+' · '+event.games+' recorded games','meta'));
+  $('standalone').append(card);
+ }
+ function render(){
+  const q=normalize(query.value);
+  $('browse').hidden=Boolean(q);
+  $('resultsSection').hidden=!q;
+  if(!q){
+   $('status').textContent=events.length+' events and divisions · '+players.length+' players';
+   return;
+  }
+  const matchedPlayers=players.filter(p=>playerMatches(p,q));
+  const matchedEvents=events.filter(e=>normalize([e.name,e.mode,bySeries.get(e.series)].join(' ')).includes(q));
+  const people=resultPanel('Players',matchedPlayers.slice(0,20).map(p=>[
+   link(p.name,playerUrl(p)),p.events.length+' events · '+summarize(p.events.map(([,s])=>s)).games+' recorded games'
+  ]));
+  if(matchedPlayers.length>20)people.append(link('View all '+matchedPlayers.length+' matching players',playerUrl(null,'',query.value.trim())));
+  $('results').replaceChildren(people,resultPanel('Tournaments',matchedEvents.map(e=>[
+   link(e.name,e.href),bySeries.get(e.series)+' · '+e.mode+' · '+e.games+' recorded games'
+  ])));
+  $('status').textContent=matchedPlayers.length+' matching players · '+matchedEvents.length+' matching tournaments';
+ }
+ $('searchForm').addEventListener('submit',event=>{event.preventDefault();render();});
+ query.addEventListener('input',render);
+ render();
+}
+function initPlayers({series,events,players}){
+ const params=new URLSearchParams(location.search);
+ const requested=params.get('series')??'';
+ const scope=series.find(item=>item.key===requested);
+ const title=scope?.name??'All tournaments';
+ const person=players.find(p=>p.id===params.get('name'));
+ const eventRows=p=>p.events.filter(([id])=>!scope||events[id].series===scope.key);
+ const addOptions=(select,options,value)=>{
+  select.replaceChildren(...options.map(([key,name])=>new Option(name,key)));
+  select.value=value;
+ };
+ const scopes=[['','All tournaments'],...series.map(s=>[s.key,s.name])];
+ if(params.has('name')&&!person){
+  $('status').textContent='Player profile not found.';
+  return;
+ }
+ if(scope)$('nav').append(link(scope.name+' events',scope.href),link(scope.name+' players',playerUrl(null,scope.key)));
+ if(!person){
+  $('directory').hidden=false;
+  $('title').textContent=scope?scope.name+' player stats':'All player stats';
+  $('intro').textContent='Find a player to see their tournament history and recorded stats.';
+  addOptions($('scope'),scopes,scope?.key??'');
+  $('scope').onchange=()=>{location.href=playerUrl(null,$('scope').value,$('playerQuery').value.trim());};
+  $('playerQuery').value=params.get('q')??'';
+  function render(){
+   const query=normalize($('playerQuery').value);
+   const matched=players.filter(p=>eventRows(p).length&&playerMatches(p,query));
+   $('playerList').replaceChildren(table(['Player','Events','Recorded games'],matched.map(p=>[
+    link(p.name,playerUrl(p,scope?.key)),eventRows(p).length,summarize(eventRows(p).map(([,s])=>s)).games
+   ])));
+   $('status').textContent=matched.length+' players · '+title;
+  }
+  $('playerQuery').oninput=render;
+  render();
+  return;
+ }
+ document.title=person.name+' · '+title+' · Player Stats';
+ $('profile').hidden=false;
+ $('title').textContent=person.name;
+ $('intro').textContent=title+' · Recorded tournament stats';
+ $('nav').append(link('Back to player directory',playerUrl(null,scope?.key)));
+ const history=eventRows(person);
+ const modes=[...new Set(history.map(([id])=>events[id].mode))].sort();
+ addOptions($('mode'),[['','All modes'],...modes.map(mode=>[mode,mode])],'');
+ const participated=new Set(person.events.map(([id])=>events[id].series));
+ addOptions($('profileScope'),scopes.filter(([key])=>!key||participated.has(key)||key===scope?.key),scope?.key??'');
+ $('profileScope').onchange=()=>{location.href=playerUrl(person,$('profileScope').value);};
+ function render(){
+  const selected=history.filter(([id])=>!$('mode').value||events[id].mode===$('mode').value);
+  const total=summarize(selected.map(([,s])=>s));
+  const visible=metrics.filter(([key])=>!key.startsWith('flag')||total[key]!=null);
+  const summaries=visible.map(([key,label])=>{
+   const box=node('div',null,'fact');box.append(node('span',label),node('strong',number(total[key])));return box;
+  });
+  $('facts').replaceChildren(...summaries);
+  $('status').textContent=selected.length+' events · '+total.games+' recorded games';
+  $('accuracyNote').hidden=!total.games;
+  const groupByMode=new Map();
+  for(const [id,stats] of selected){
+   const mode=events[id].mode;
+   if(!groupByMode.has(mode))groupByMode.set(mode,[]);
+   groupByMode.get(mode).push(stats);
+  }
+  const labels=visible.map(([,label])=>label);
+  const values=stats=>{const summary=summarize(stats);return visible.map(([key])=>summary[key]);};
+  $('modeStats').replaceChildren(table(['Mode',...labels],[...groupByMode].sort().map(([mode,stats])=>[mode,...values(stats)])));
+  $('eventStats').replaceChildren(table(['Tournament',...labels],selected.map(([id,stats])=>[
+   link(events[id].name,events[id].href),...values([stats])
+  ])));
+ }
+ $('mode').onchange=render;
+ render();
+}
+try {
+ const response=await fetch(new URL('players/index.json',root));
+ if(!response.ok)throw Error('Could not load tournament stats.');
+ const data=await response.json();
+ if(document.body.dataset.page==='players')initPlayers(data);else initHub(data);
+} catch(error){
+ $('status').textContent=error.message;
+}
