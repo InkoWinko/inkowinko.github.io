@@ -322,7 +322,8 @@ const eventButtons=events.map(item=>button(item.name,()=>{
 $('eventOptions').append(element('div','Standalone tournaments','picker-category'),...eventButtons,
  button('Browse all 33 standalone events',()=>{location.href='standalone/';}),
  element('div','Tournament series','picker-category'),
- button('SauerDuels',()=>{location.href='sauerduels/';}));
+ button('SauerDuels',()=>{location.href='sauerduels/';}),
+ ...['SCL','eCS','STS'].map(series=>button(series,()=>{location.href='series/?id='+series.toLowerCase();})));
 function updateEventPicker() {
  $('eventPickerValue').textContent=tournament.name;
  eventButtons.forEach((node,index)=>{

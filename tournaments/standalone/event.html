@@ -75,9 +75,16 @@
 (async()=>{
 'use strict';
 const $=id=>document.getElementById(id);
-const id=new URLSearchParams(location.search).get('id');
-if(!/^(?:0?[1-9]|[12][0-9]|3[0-5])$/.test(id ?? ''))throw new Error('Choose an event from the standalone archive.');
-const res=await fetch('data/'+id.padStart(2,'0')+'.json');
+const params=new URLSearchParams(location.search);
+const id=params.get('id'), series=params.get('series');
+const seriesNames={scl:'SCL',ecs:'eCS',sts:'STS'};
+if(!/^(?:0?[1-9]|[12][0-9]|3[0-5])$/.test(id ?? '') || (series && !Object.hasOwn(seriesNames,series)))throw new Error('Choose an event from the tournament archive.');
+const archiveURL=series?'../series/?id='+series:'./';
+if(series){
+ const back=document.querySelector('.site-nav a:last-child');
+ back.href=archiveURL;back.textContent=seriesNames[series]+' archive';
+}
+const res=await fetch(series?'../series/data/'+series+'-'+Number(id)+'.json':'data/'+id.padStart(2,'0')+'.json');
 if(!res.ok)throw new Error('Could not load this event.');
 const events=[applyTournamentNameFixes(await res.json())];
 let tournament=events.at(-1),lane='all',scope={round:'',match:'',game:'',participant:'',team:''};
@@ -335,7 +342,7 @@ const eventButtons=events.map(item=>button(item.name,()=>{
  eventPicker.open=false;
  eventTrigger.focus();
 }));
-$('eventOptions').append(...eventButtons,button('Browse standalone events',()=>{location.href='./';}));
+$('eventOptions').append(...eventButtons,button('Browse events',()=>{location.href=archiveURL;}));
 function updateEventPicker() {
  $('eventPickerValue').textContent=tournament.name;
  eventButtons.forEach((node,index)=>{
@@ -438,7 +445,7 @@ eventHeader();columnMenu();render();
  const main=document.querySelector('main');
  main.replaceChildren();
  const message=document.createElement('p');message.textContent=error.message;
- const link=document.createElement('a');link.href='./';link.textContent='Back to SauerDuels';
+ const link=document.createElement('a');link.href='./';link.textContent='Back to tournament archive';
  main.append(message,link);
 });
 </script>
