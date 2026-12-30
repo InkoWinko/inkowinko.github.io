@@ -15,6 +15,12 @@
  </section>
  <section id="profile" hidden>
   <div class="toolbar"><label>Mode<select id="mode"></select></label><label>Archive<select id="profileScope"></select></label></div>
+  <details class="panel stat-columns" id="statColumns">
+   <summary>Stats columns</summary>
+   <p id="columnStatus" role="status" hidden></p>
+   <button id="resetColumns" type="button">Restore defaults</button>
+   <div id="columnGroups"></div>
+  </details>
   <div id="facts" class="facts" aria-label="Selected totals"></div>
   <p id="accuracyNote">Accuracy is averaged across recorded games. A dash means the stat is unavailable.</p>
   <section class="section" aria-labelledby="modeTitle"><h2 id="modeTitle">By mode</h2><div id="modeStats" class="scroll panel" tabindex="0" aria-label="Stats by mode"></div></section>

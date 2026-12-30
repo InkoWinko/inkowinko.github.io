@@ -20,6 +20,30 @@ const players = new Map();
 const slug = name => name.trim().normalize('NFC').toLowerCase();
 const core = ['frags','deaths','totalDamage'];
 const flagStats = ['flagsScored','flagsReturned','flagCarryKills','flagCarryDamage'];
+const weapons = ['fi','sg','cg','rl','ri','gl','pi'];
+const extraFields = [
+ ...['acc','dmg','kills','hit','usg','net','tms'].flatMap(suffix=>weapons.map(weapon=>weapon+'_'+suffix)),
+ 'suicides','teamkills','totalNet','totalHits','totalTms','flagsStolen','flagsDropped','averageFlagHoldTime',
+ 'averageLifetime','averagePlayerSpeed','totalDistanceTravelled','totalJumpCount','totalTimeInAir','totalTimeOnGround',
+ 'teleportUsage','jumppadUsage','totalItemsPickedUp','totalHealthPickedUp','totalHealthBoostsPickedUp',
+ 'totalGreenArmoursPickedUp','totalYellowArmoursPickedUp','totalQuadDamagesPickedUp','quadDamageTotalTime','quadDamageTotalDamage'
+];
+const isAverage = key=>key.startsWith('average')||/_(acc|usg)$/.test(key);
+const details = Object.create(null);
+function collectDetails(id,eventId,rows,isFlagMode){
+ const fields=(details[id]??=Object.create(null));
+ const slots=(fields[eventId]??=[]);
+ extraFields.forEach((key,i)=>{
+  if(!isFlagMode&&/flag/i.test(key))return;
+  const values=rows.map(r=>r[key]).filter(Number.isFinite);
+  if(!values.length)return;
+  const sum=values.reduce((a,b)=>a+b,0);
+  if(isAverage(key)){
+   const [total,count]=slots[i]??[0,0];
+   slots[i]=[total+sum/values.length,count+1];
+  }else slots[i]=(slots[i]??0)+sum;
+ });
+}
 
 function player(name,rank=0) {
  if(typeof name!=='string' || !name.trim())return null;
@@ -79,7 +103,11 @@ for(const [i,scope] of series.entries()) {
      participants.get(entry).push(row);
     }
     const hasLoser=game.rows.some(row=>row.winLoss==='loss');
-    for(const [entry,rows] of participants)addGame(statsFor(entry,eventId),rows,/ctf/i.test(mode),hasLoser);
+    const isFlagMode=/ctf/i.test(mode);
+    for(const [entry,rows] of participants){
+     addGame(statsFor(entry,eventId),rows,isFlagMode,hasLoser);
+     collectDetails(slug(entry.name),eventId,rows,isFlagMode);
+    }
    }
   }
  }
@@ -88,4 +116,11 @@ const directory=[...players.entries()].map(([id,p])=>({
  id,name:p.name,aliases:[...p.aliases].filter(a=>a!==p.name),events:[...p.events]
 })).sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
 fs.writeFileSync(path.join(root,'players/index.json'),JSON.stringify({series,events,players:directory})+'\n');
+for(const events of Object.values(details))for(const slots of Object.values(events)){
+ for(let i=0;i<slots.length;i++){
+  if(Array.isArray(slots[i]))slots[i][0]=Number(slots[i][0].toFixed(4));
+  else if(Number.isFinite(slots[i]))slots[i]=Number(slots[i].toFixed(4));
+ }
+}
+fs.writeFileSync(path.join(root,'players/stat-columns.json'),JSON.stringify({fields:extraFields,details})+'\n');
 console.log(directory.length+' players across '+events.length+' events and divisions.');

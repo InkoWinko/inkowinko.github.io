@@ -1,4 +1,5 @@
 import { summarize } from './player-totals.js';
+import { buildColumnPicker, columnLabel } from './stat-columns.js';
 
 const root = new URL('./', import.meta.url);
 const $ = id => document.getElementById(id);
@@ -139,17 +140,38 @@ function initPlayers({series,events,players}){
  $('title').textContent=person.name;
  $('intro').textContent=title+' · Recorded tournament stats';
  $('nav').append(link('Back to player directory',playerUrl(null,scope?.key)));
- const history=eventRows(person);
+ let history=eventRows(person);
  const modes=[...new Set(history.map(([id])=>events[id].mode))].sort();
  addOptions($('mode'),[['','All modes'],...modes.map(mode=>[mode,mode])],'');
  const participated=new Set(person.events.map(([id])=>events[id].series));
  addOptions($('profileScope'),scopes.filter(([key])=>!key||participated.has(key)||key===scope?.key),scope?.key??'');
  $('profileScope').onchange=()=>{location.href=playerUrl(person,$('profileScope').value);};
+ const defaultColumns=metrics.map(([key])=>key);
+ const available=new Map(metrics);
+ const preferenceKey='sauerbraten-player-profile-columns-v1';
+ let saved=null;
+ try{
+  const stored=JSON.parse(localStorage.getItem(preferenceKey));
+  if(Array.isArray(stored))saved=stored;
+ }catch{}
+ const selectedColumns=new Set(saved??defaultColumns);
+ function updateColumns(){
+  try{localStorage.setItem(preferenceKey,JSON.stringify([...selectedColumns]));}catch{}
+  render();
+ }
+ function renderPicker(){
+  buildColumnPicker($('columnGroups'),available,selectedColumns,updateColumns);
+ }
+ $('resetColumns').onclick=()=>{
+  selectedColumns.clear();
+  for(const key of defaultColumns)selectedColumns.add(key);
+  renderPicker();updateColumns();
+ };
  function render(){
   const selected=history.filter(([id])=>!$('mode').value||events[id].mode===$('mode').value);
   const total=summarize(selected.map(([,s])=>s));
-  const visible=metrics.filter(([key])=>!key.startsWith('flag')||total[key]!=null);
-  const summaries=visible.map(([key,label])=>{
+  const visible=[...available].filter(([key])=>selectedColumns.has(key)&&(!key.startsWith('flag')||total[key]!=null));
+  const summaries=visible.filter(([key])=>defaultColumns.includes(key)).map(([key,label])=>{
    const box=node('div',null,'fact');box.append(node('span',label),node('strong',number(total[key])));return box;
   });
   $('facts').replaceChildren(...summaries);
@@ -169,7 +191,29 @@ function initPlayers({series,events,players}){
   ])));
  }
  $('mode').onchange=render;
+ renderPicker();
  render();
+ fetch(new URL('players/stat-columns.json',root)).then(response=>{
+  if(!response.ok)throw Error('Additional stats columns could not load.');
+  return response.json();
+ }).then(({fields,details})=>{
+  const recorded=Object.hasOwn(details,person.id)?details[person.id]:{};
+  const present=new Set();
+  history=history.map(([id,stats])=>{
+   const extra={};
+   (recorded[id]??[]).forEach((value,index)=>{
+    if(value==null)return;
+    extra[fields[index]]=value;
+    present.add(fields[index]);
+   });
+   return [id,{...stats,extra}];
+  });
+  for(const key of fields)if(present.has(key))available.set(key,columnLabel(key));
+  renderPicker();render();
+ }).catch(()=>{
+  $('columnStatus').hidden=false;
+  $('columnStatus').textContent='Additional stats columns could not load.';
+ });
 }
 try {
  const response=await fetch(new URL('players/index.json',root));
