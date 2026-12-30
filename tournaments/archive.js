@@ -44,7 +44,7 @@ function table(headers,rows,sorting){
  }
  const t=node('table'),head=t.createTHead().insertRow();
  headers.forEach((title,i)=>{
-  const th=node('th',title,i>0?'numeric':'');th.scope='col';
+  const th=node('th',sorting?null:title,i>0?'numeric':'');th.scope='col';
   if(sorting){
    const current=sorting.column===title;
    if(current)th.setAttribute('aria-sort',sorting.direction===1?'ascending':'descending');
